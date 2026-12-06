@@ -32,6 +32,24 @@ export const BUILTIN_FRAMES: SavedPngFrame[] = [
     isDynamic: true,
     defaultEventTitle: 'Escuela Dominical',
   },
+  {
+    id: 'official-frame-12-aniv-v1-vertical',
+    name: '12º Aniversario V1 Vertical',
+    pngDataUrl: '/frames/marco-12-aniversario-v1-vertical.png',
+    createdAt: 'Oficial',
+    isDefault: false,
+    isOfficial: true,
+    isDynamic: false,
+  },
+  {
+    id: 'official-frame-12-aniv-v1-horizontal',
+    name: '12º Aniversario V1 Horizontal',
+    pngDataUrl: '/frames/marco-12-aniversario-v1-horizontal.png',
+    createdAt: 'Oficial',
+    isDefault: false,
+    isOfficial: true,
+    isDynamic: false,
+  },
 ];
 
 // Caché en memoria sincronizada con IndexedDB + migración desde localStorage

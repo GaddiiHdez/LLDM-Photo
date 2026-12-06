@@ -15,6 +15,7 @@ export function hasCenterBottomEmblem(pngDataUrl?: string | null): boolean {
   const lower = pngDataUrl.toLowerCase();
   return (
     lower.includes('centenario') ||
+    lower.includes('aniversario') ||
     lower.includes('notexto') ||
     lower.includes('oracion7pm') ||
     lower.includes('escuela-dominical')

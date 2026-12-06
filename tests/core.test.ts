@@ -352,6 +352,8 @@ describe('editorHistory (Undo/Redo unificado para foto, marco, firma y lote)', (
 describe('frameLayout (zonas seguras de texto y proporción de marcos)', () => {
   it('detecta marcos Centenario con emblema central inferior y desacopla bottom-center a alas seguras', () => {
     assert.equal(hasCenterBottomEmblem('/frames/marco-centenario-V2-notexto.png'), true);
+    assert.equal(hasCenterBottomEmblem('/frames/marco-12-aniversario-v1-vertical.png'), true);
+    assert.equal(hasCenterBottomEmblem('/frames/marco-12-aniversario-v1-horizontal.png'), true);
     assert.equal(hasCenterBottomEmblem('/frames/personalizado-limpio.png'), false);
 
     const frame = {

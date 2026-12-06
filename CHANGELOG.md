@@ -4,6 +4,15 @@ Todas las actualizaciones y mejoras notables de BereaSnap están documentadas en
 
 ---
 
+## [1.8.2] - 2026-12-06
+
+### 🖼️ Nuevos Marcos Oficiales del 12º Aniversario (V1)
+* **12º Aniversario V1 Vertical**: Nuevo marco oficial en proporción vertical (`2:3`, `2000×3000`) con emblema *12 Aniversario Apostólico* integrado.
+* **12º Aniversario V1 Horizontal**: Nuevo marco oficial en proporción horizontal (`3:2`, `3000×2000`) con emblema *12 Aniversario Apostólico* integrado.
+* **Protección de Emblema y Texto Opcional**: Al seleccionar cualquiera de los marcos del 12º Aniversario el texto dinámico inicia apagado para lucir la pleca oficial original (*ANIVERSARIO APOSTÓLICO*), conservando protección del emblema central si activas texto manual.
+
+---
+
 ## [1.8.1] - 2026-11-16
 
 ### ✨ Rediseño Dinámico de Marcos, Texto y Logo

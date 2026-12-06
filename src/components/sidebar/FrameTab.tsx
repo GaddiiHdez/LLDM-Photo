@@ -184,7 +184,8 @@ export const FrameTab: React.FC<FrameTabProps> = ({
   };
 
   const handleSelectSavedFrame = (f: SavedPngFrame) => {
-    const supportsDynamic = Boolean(f.isDynamic || hasCenterBottomEmblem(f.pngDataUrl));
+    const supportsDynamic =
+      f.isDynamic !== undefined ? Boolean(f.isDynamic) : hasCenterBottomEmblem(f.pngDataUrl);
     onUpdateFrame({
       style: 'custom-png',
       pngDataUrl: f.pngDataUrl,
