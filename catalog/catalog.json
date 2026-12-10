@@ -1,6 +1,15 @@
 {
-  "catalogVersion": 1,
-  "updatedAt": "2026-12-10T00:00:00.000Z",
-  "frames": [],
+  "catalogVersion": 2,
+  "updatedAt": "2026-12-10T23:45:45.748Z",
+  "frames": [
+    {
+      "id": "remote-frame-marco-12-aniversario-oficial",
+      "name": "12º Aniversario Oficial",
+      "file": "marco-12-aniversario-oficial.png",
+      "version": "d9a7a0e4d2a8",
+      "isDynamic": false,
+      "hasBottomEmblem": true
+    }
+  ],
   "logos": []
 }
