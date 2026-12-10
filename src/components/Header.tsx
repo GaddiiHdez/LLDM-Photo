@@ -16,6 +16,7 @@ import {
   CheckCheck,
   ChevronLeft,
   Home,
+  Cloud,
 } from 'lucide-react';
 import type { PhotoItem } from '../types/editor';
 import { APP_VERSION } from '../version';
@@ -34,6 +35,7 @@ interface HeaderProps {
   onToggleTheme: () => void;
   onOpenGrid?: () => void;
   onOpenAbout?: () => void;
+  onOpenCatalogAdmin?: () => void;
   onSingleExport?: () => void;
   onSingleShare?: () => void;
   onExportBatch: () => void;
@@ -60,6 +62,7 @@ export const Header: React.FC<HeaderProps> = ({
   onToggleTheme,
   onOpenGrid,
   onOpenAbout,
+  onOpenCatalogAdmin,
   onSingleShare,
   onExportBatch,
   onUndo,
@@ -303,6 +306,24 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>{theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a negro puro'}</span>
                 </div>
               </button>
+
+              {/* Administrador de Catálogo Remoto */}
+              {onOpenCatalogAdmin && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    onOpenCatalogAdmin();
+                  }}
+                  className="oneui-menu-item"
+                >
+                  <Cloud size={15} style={{ color: 'var(--oneui-accent)' }} />
+                  <div className="menu-item-text">
+                    <strong>Administrar catálogo remoto</strong>
+                    <span>Subir, editar o sincronizar marcos en la nube</span>
+                  </div>
+                </button>
+              )}
 
               {/* Información y Versión */}
               {onOpenAbout && (

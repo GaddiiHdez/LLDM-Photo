@@ -15,11 +15,13 @@ import {
   ChevronDown,
   ChevronRight,
   SlidersHorizontal,
+  RefreshCw,
 } from 'lucide-react';
 import { formatFrameDate } from '../../utils/eventClassifier';
 import { describeEventSuggestion } from '../../utils/batchScope';
 import { getFrameAspectRatio, resolveCropRatio } from '../../utils/smartCrop';
 import { hasCenterBottomEmblem, isAspectRatioMismatched } from '../../utils/frameLayout';
+import { syncRemoteCatalog } from '../../services/remoteCatalogService';
 import {
   savePngFrame,
   deleteSavedPngFrame,
@@ -51,6 +53,7 @@ interface FrameTabProps {
   onUpdateFrame: (frame: Partial<FrameSettings>) => void;
   onUpdateWatermark: (watermark: Partial<WatermarkSettings>) => void;
   onAdaptCropToFrame?: () => void;
+  onNotify?: (msg: string, isError?: boolean) => void;
 }
 
 const TEXT_POSITIONS: { id: NonNullable<FrameSettings['dynamicTextPosition']>; label: string }[] = [
@@ -102,10 +105,12 @@ export const FrameTab: React.FC<FrameTabProps> = ({
   onUpdateFrame,
   onUpdateWatermark,
   onAdaptCropToFrame,
+  onNotify,
 }) => {
   const [subMode, setSubMode] = useState<'frame' | 'text' | 'logo'>('frame');
   const [showEventTemplates, setShowEventTemplates] = useState(false);
   const [showScaleSlider, setShowScaleSlider] = useState(false);
+  const [isSyncingCatalog, setIsSyncingCatalog] = useState(false);
   const [editingFrameId, setEditingFrameId] = useState<string | null>(null);
   const [editingFrameName, setEditingFrameName] = useState('');
   const [editingLogoId, setEditingLogoId] = useState<string | null>(null);
@@ -191,7 +196,25 @@ export const FrameTab: React.FC<FrameTabProps> = ({
       pngDataUrl: f.pngDataUrl,
       eventTitle: f.defaultEventTitle || (supportsDynamic ? (frame.eventTitle || 'Escuela Dominical') : frame.eventTitle),
       dynamicTextEnabled: supportsDynamic,
+      hasBottomEmblem: Boolean(f.hasBottomEmblem) || hasCenterBottomEmblem(f.pngDataUrl),
     });
+  };
+
+  const handleSyncCatalog = async () => {
+    if (isSyncingCatalog) return;
+    setIsSyncingCatalog(true);
+    try {
+      const res = await syncRemoteCatalog();
+      if (res.ok) {
+        onNotify?.(
+          `Catálogo al día (v${res.catalogVersion}: ${res.totalRemoteFrames} marcos y ${res.totalRemoteLogos} logos en la nube)`
+        );
+      } else {
+        onNotify?.(res.error || 'Sin conexión para sincronizar catálogo', true);
+      }
+    } finally {
+      setIsSyncingCatalog(false);
+    }
   };
 
   const handleDeleteSavedFrame = (id: string, e: React.MouseEvent) => {
@@ -230,7 +253,7 @@ export const FrameTab: React.FC<FrameTabProps> = ({
 
   const activeSavedFrame = savedFrames.find((f) => frame.style === 'custom-png' && f.pngDataUrl === frame.pngDataUrl);
   const activeSavedLogo = savedLogos.find((l) => watermark.type === 'image' && l.imageDataUrl === watermark.imageDataUrl);
-  const hasProtectedEmblem = hasCenterBottomEmblem(frame.pngDataUrl);
+  const hasProtectedEmblem = Boolean(frame.hasBottomEmblem) || hasCenterBottomEmblem(frame.pngDataUrl);
   const availableTextPositions = hasProtectedEmblem
     ? TEXT_POSITIONS.filter((p) => p.id !== 'bottom-center')
     : TEXT_POSITIONS;
@@ -315,7 +338,18 @@ export const FrameTab: React.FC<FrameTabProps> = ({
                     {photo.metadata.timeFormatted}
                   </span>
                 )}
-                {activeSavedFrame && !activeSavedFrame.isOfficial && (
+                <button
+                  type="button"
+                  onClick={handleSyncCatalog}
+                  disabled={isSyncingCatalog}
+                  className="oneui-reset-tiny-btn"
+                  title="Sincronizar marcos y logos desde la nube"
+                  aria-label="Sincronizar catálogo remoto"
+                >
+                  <RefreshCw size={10} className={isSyncingCatalog ? 'spin' : ''} />
+                  <span>{isSyncingCatalog ? 'Sync...' : 'Nube'}</span>
+                </button>
+                {activeSavedFrame && !activeSavedFrame.isOfficial && !activeSavedFrame.isRemote && (
                   editingFrameId === activeSavedFrame.id ? (
                     <div className="oneui-inline-save" style={{ padding: '0.1rem 0.35rem' }}>
                       <input
@@ -389,7 +423,7 @@ export const FrameTab: React.FC<FrameTabProps> = ({
                       </div>
                       <span>{f.name}</span>
                     </button>
-                    {!f.isOfficial && (
+                    {!f.isOfficial && !f.isRemote && (
                       <button
                         type="button"
                         onClick={(e) => handleDeleteSavedFrame(f.id, e)}
@@ -716,7 +750,18 @@ export const FrameTab: React.FC<FrameTabProps> = ({
               >
                 Texto / Firma
               </button>
-              {activeSavedLogo && !activeSavedLogo.isOfficial && (
+              <button
+                type="button"
+                onClick={handleSyncCatalog}
+                disabled={isSyncingCatalog}
+                className="oneui-reset-tiny-btn"
+                title="Sincronizar logos desde la nube"
+                aria-label="Sincronizar logos remotos"
+              >
+                <RefreshCw size={10} className={isSyncingCatalog ? 'spin' : ''} />
+                <span>{isSyncingCatalog ? 'Sync...' : 'Nube'}</span>
+              </button>
+              {activeSavedLogo && !activeSavedLogo.isOfficial && !activeSavedLogo.isRemote && (
                 editingLogoId === activeSavedLogo.id ? (
                   <div className="oneui-inline-save" style={{ marginLeft: 'auto', padding: '0.1rem 0.35rem' }}>
                     <input
@@ -788,7 +833,7 @@ export const FrameTab: React.FC<FrameTabProps> = ({
                         </div>
                         <span>{l.name}</span>
                       </button>
-                      {!l.isOfficial && (
+                      {!l.isOfficial && !l.isRemote && (
                         <button
                           type="button"
                           onClick={(e) => handleDeleteSavedLogo(l.id, e)}

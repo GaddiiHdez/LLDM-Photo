@@ -23,6 +23,11 @@ import {
   resolveDynamicFrameTextLayout,
 } from '../src/utils/frameLayout';
 import { validateIncomingMediaFiles } from '../src/utils/fileValidation';
+import {
+  planRemoteAssetSync,
+  reconcileCatalogItems,
+  sanitizeCatalogAssetFilename,
+} from '../src/utils/remoteCatalogModel';
 import type { ImageAdjustments, CropSettings, FrameSettings, WatermarkSettings, PhotoItem } from '../src/types/editor';
 
 describe('isNewerVersion (SemVer)', () => {
@@ -413,5 +418,62 @@ describe('fileValidation (validación de archivos de entrada)', () => {
     assert.equal(res.validFiles.length, 2);
     assert.deepEqual(res.rejectedNames, ['vacio.jpg', 'documento.pdf']);
     assert.ok(res.reasonSummary && res.reasonSummary.includes('2'));
+  });
+});
+
+describe('remoteCatalogModel (sincronización y conciliación OTA offline)', () => {
+  it('descarga solo recursos nuevos o actualizados y limpia eliminados sin tocar marcos base ni locales', () => {
+    const cached = [
+      { id: 'remote-frame-a', name: 'Marco A', remoteVersion: 'hash1' },
+      { id: 'remote-frame-old', name: 'Viejo', remoteVersion: 'hashOld' },
+      { id: 'remote-frame-b', name: 'Marco B', remoteVersion: 'hash2' },
+    ];
+    const remote = [
+      { id: 'remote-frame-a', name: 'Marco A', file: 'a.png', version: 'hash1' },
+      { id: 'remote-frame-b', name: 'Marco B v2', file: 'b.png', version: 'hash2-new' },
+      { id: 'remote-frame-c', name: 'Marco C', file: 'c.png', version: 'hash3' },
+    ];
+
+    const plan = planRemoteAssetSync(cached, remote);
+    assert.equal(plan.kept.length, 1);
+    assert.equal(plan.kept[0].id, 'remote-frame-a');
+    assert.deepEqual(
+      plan.toDownload.map((x) => x.id),
+      ['remote-frame-b', 'remote-frame-c']
+    );
+    assert.deepEqual(plan.removedIds, ['remote-frame-old']);
+
+    const merged = reconcileCatalogItems(
+      [{ id: 'official-1' }],
+      [{ id: 'remote-frame-a' }, { id: 'official-1' }],
+      [{ id: 'png-frame-user' }]
+    );
+    assert.deepEqual(
+      merged.map((m) => m.id),
+      ['official-1', 'remote-frame-a', 'png-frame-user']
+    );
+    assert.equal(sanitizeCatalogAssetFilename('12º Aniversario V2!'), '12-aniversario-v2.png');
+  });
+
+  it('protege centro inferior si el marco remoto trae hasBottomEmblem=true aunque el archivo sea genérico', () => {
+    const cmds = resolveDynamicFrameTextLayout({
+      frame: {
+        style: 'custom-png',
+        pngDataUrl: 'data:image/png;base64,abc',
+        eventTitle: 'Culto Especial',
+        dynamicTextRight: '10 de Diciembre, 2026',
+        dynamicTextEnabled: true,
+        dynamicTextPosition: 'bottom-center',
+        hasBottomEmblem: true,
+      } as FrameSettings,
+      frameDrawX: 0,
+      frameDrawY: 0,
+      frameDrawW: 1000,
+      frameDrawH: 667,
+    });
+
+    assert.equal(cmds.length, 2);
+    assert.equal(cmds[0].align, 'left');
+    assert.equal(cmds[1].align, 'right');
   });
 });

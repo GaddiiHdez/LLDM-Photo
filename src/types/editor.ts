@@ -105,6 +105,7 @@ export interface FrameSettings {
   dynamicTextPosition?: 'centenario-left' | 'bottom-center' | 'bottom-left' | 'bottom-right';
   dynamicTextRight?: string;
   dynamicTextScale?: number; // 70 to 140 (default 100)
+  hasBottomEmblem?: boolean;
 }
 
 export interface ExportOptions {

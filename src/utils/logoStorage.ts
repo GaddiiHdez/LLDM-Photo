@@ -1,4 +1,5 @@
 import { idbGet, idbSet } from './idbStorage';
+import { reconcileCatalogItems } from './remoteCatalogModel';
 
 export interface SavedLogo {
   id: string;
@@ -7,41 +8,66 @@ export interface SavedLogo {
   createdAt: string;
   isDefault?: boolean;
   isOfficial?: boolean;
+  isRemote?: boolean;
+  remoteVersion?: string;
 }
 
 const STORAGE_KEY_LOGOS = 'bereasnap_saved_logos_catalog';
+const STORAGE_KEY_REMOTE_LOGOS = 'bereasnap_remote_logos_catalog';
 
 export const BUILTIN_LOGOS: SavedLogo[] = [];
 
 let memoryLogos: SavedLogo[] | null = null;
+let memoryRemoteLogos: SavedLogo[] | null = null;
 
-function ensureOfficialLogos(list: SavedLogo[]): SavedLogo[] {
-  const userLogos = list.filter(
-    (l) => !l.isOfficial && l.id !== 'bereasnap-logo-gold' && l.id !== 'bereasnap-logo-lineal'
+function isSystemLogo(l: SavedLogo): boolean {
+  return Boolean(
+    l.isOfficial ||
+      l.isRemote ||
+      l.id.startsWith('remote-logo-') ||
+      l.id === 'bereasnap-logo-gold' ||
+      l.id === 'bereasnap-logo-lineal'
   );
-  return [...BUILTIN_LOGOS, ...userLogos];
 }
 
-function readInitialLogos(): SavedLogo[] {
+function readInitialUserLogos(): SavedLogo[] {
   if (memoryLogos !== null) return memoryLogos;
   try {
     const raw = localStorage.getItem(STORAGE_KEY_LOGOS);
     if (raw) {
       const parsed: SavedLogo[] = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        memoryLogos = ensureOfficialLogos(parsed);
+        memoryLogos = parsed.filter((l) => !isSystemLogo(l));
         return memoryLogos;
       }
     }
   } catch (err) {
     console.warn('Error leyendo logos iniciales desde localStorage:', err);
   }
-  memoryLogos = [...BUILTIN_LOGOS];
+  memoryLogos = [];
   return memoryLogos;
 }
 
-function persistLogos(logos: SavedLogo[]): void {
-  const normalized = ensureOfficialLogos(logos);
+function readInitialRemoteLogos(): SavedLogo[] {
+  if (memoryRemoteLogos !== null) return memoryRemoteLogos;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_REMOTE_LOGOS);
+    if (raw) {
+      const parsed: SavedLogo[] = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        memoryRemoteLogos = parsed;
+        return memoryRemoteLogos;
+      }
+    }
+  } catch (err) {
+    console.warn('Error leyendo logos remotos desde localStorage:', err);
+  }
+  memoryRemoteLogos = [];
+  return memoryRemoteLogos;
+}
+
+function persistUserLogos(userLogos: SavedLogo[]): void {
+  const normalized = userLogos.filter((l) => !isSystemLogo(l));
   memoryLogos = normalized;
   idbSet(STORAGE_KEY_LOGOS, normalized).catch(() => {});
   try {
@@ -54,32 +80,77 @@ function persistLogos(logos: SavedLogo[]): void {
   }
 }
 
-(async function hydrateLogosFromIDB() {
-  const idbLogos = await idbGet<SavedLogo[]>(STORAGE_KEY_LOGOS);
-  if (Array.isArray(idbLogos) && idbLogos.length > 0) {
-    memoryLogos = ensureOfficialLogos(idbLogos);
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('bereasnap-storage-updated'));
+export async function persistRemoteLogos(remoteLogos: SavedLogo[]): Promise<SavedLogo[]> {
+  memoryRemoteLogos = remoteLogos;
+  await idbSet(STORAGE_KEY_REMOTE_LOGOS, remoteLogos).catch(() => {});
+  try {
+    const serialized = JSON.stringify(remoteLogos);
+    if (serialized.length < 4_200_000) {
+      localStorage.setItem(STORAGE_KEY_REMOTE_LOGOS, serialized);
+    } else {
+      localStorage.removeItem(STORAGE_KEY_REMOTE_LOGOS);
     }
+  } catch {
+    // Ignorar QuotaExceededError; IndexedDB guarda todos los logos remotos offline
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('bereasnap-storage-updated'));
+  }
+  return getSavedLogos();
+}
+
+export function getCachedRemoteLogos(): SavedLogo[] {
+  return readInitialRemoteLogos();
+}
+
+export async function loadCachedRemoteLogosAsync(): Promise<SavedLogo[]> {
+  const idbRemote = await idbGet<SavedLogo[]>(STORAGE_KEY_REMOTE_LOGOS);
+  if (Array.isArray(idbRemote)) {
+    memoryRemoteLogos = idbRemote;
+    return idbRemote;
+  }
+  return readInitialRemoteLogos();
+}
+
+(async function hydrateLogosFromIDB() {
+  const [idbLogos, idbRemote] = await Promise.all([
+    idbGet<SavedLogo[]>(STORAGE_KEY_LOGOS),
+    idbGet<SavedLogo[]>(STORAGE_KEY_REMOTE_LOGOS),
+  ]);
+  let updated = false;
+
+  if (Array.isArray(idbLogos) && idbLogos.length > 0) {
+    memoryLogos = idbLogos.filter((l) => !isSystemLogo(l));
+    updated = true;
   } else {
-    const initial = readInitialLogos();
-    await idbSet(STORAGE_KEY_LOGOS, initial);
+    const initial = readInitialUserLogos();
+    if (initial.length > 0) {
+      await idbSet(STORAGE_KEY_LOGOS, initial);
+    }
+  }
+
+  if (Array.isArray(idbRemote)) {
+    memoryRemoteLogos = idbRemote;
+    updated = true;
+  }
+
+  if (updated && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('bereasnap-storage-updated'));
   }
 })();
 
 /**
- * Obtiene la galería/catálogo de logos guardados por el usuario,
- * asegurando la presencia de los logos oficiales de BereaSnap.
+ * Obtiene la galería/catálogo de logos oficiales, remotos sincronizados y guardados por el usuario
  */
 export function getSavedLogos(): SavedLogo[] {
-  return readInitialLogos();
+  return reconcileCatalogItems(BUILTIN_LOGOS, readInitialRemoteLogos(), readInitialUserLogos());
 }
 
 /**
  * Guarda un nuevo logo PNG en el catálogo persistente (IndexedDB ilimitado)
  */
 export function saveLogo(name: string, imageDataUrl: string, isDefault: boolean = false): SavedLogo[] {
-  const current = readInitialLogos();
+  const current = readInitialUserLogos();
   const newLogo: SavedLogo = {
     id: `logo-${Date.now()}`,
     name,
@@ -90,27 +161,26 @@ export function saveLogo(name: string, imageDataUrl: string, isDefault: boolean 
   };
 
   const userOnly = current
-    .filter((l) => !l.isOfficial)
+    .filter((l) => !isSystemLogo(l))
     .map((l) => (isDefault ? { ...l, isDefault: false } : l));
   userOnly.unshift(newLogo);
 
-  const updated = [...BUILTIN_LOGOS, ...userOnly];
-  persistLogos(updated);
-  return updated;
+  persistUserLogos(userOnly);
+  return getSavedLogos();
 }
 
 /**
- * Elimina un logo del catálogo (resguardando los logos oficiales del sistema)
+ * Elimina un logo del catálogo (resguardando los logos oficiales y remotos)
  */
 export function deleteSavedLogo(id: string): SavedLogo[] {
-  const current = readInitialLogos();
+  const current = readInitialUserLogos();
   const target = current.find((l) => l.id === id);
-  if (target?.isOfficial) {
-    return current;
+  if (!target || isSystemLogo(target)) {
+    return getSavedLogos();
   }
   const updated = current.filter((l) => l.id !== id);
-  persistLogos(updated);
-  return updated;
+  persistUserLogos(updated);
+  return getSavedLogos();
 }
 
 /**
@@ -118,21 +188,21 @@ export function deleteSavedLogo(id: string): SavedLogo[] {
  */
 export function renameSavedLogo(id: string, newName: string): SavedLogo[] {
   const trimmed = newName.trim();
-  const current = readInitialLogos();
-  if (!trimmed) return current;
+  const current = readInitialUserLogos();
+  if (!trimmed) return getSavedLogos();
   const target = current.find((l) => l.id === id);
-  if (target?.isOfficial) return current;
+  if (!target || isSystemLogo(target)) return getSavedLogos();
   const updated = current.map((l) => (l.id === id ? { ...l, name: trimmed } : l));
-  persistLogos(updated);
-  return updated;
+  persistUserLogos(updated);
+  return getSavedLogos();
 }
 
 /**
  * Establece un logo como predeterminado por defecto
  */
 export function setDefaultLogo(id: string): SavedLogo[] {
-  const current = readInitialLogos();
+  const current = readInitialUserLogos();
   const updated = current.map((l) => ({ ...l, isDefault: l.id === id }));
-  persistLogos(updated);
-  return updated;
+  persistUserLogos(updated);
+  return getSavedLogos();
 }

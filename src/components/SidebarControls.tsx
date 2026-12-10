@@ -171,6 +171,7 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
                   aspectRatio: 'frame',
                 })
               }
+              onNotify={onNotify}
             />
           )}
 

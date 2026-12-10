@@ -6388,3 +6388,151 @@ input[type="range"] {
     font-size: 0.66rem;
   }
 }
+
+/* ============================================================
+   14. ADMINISTRADOR DE CATÁLOGO REMOTO (PANEL ONE UI)
+   ============================================================ */
+.spin {
+  animation: oneuiSpin 1s linear infinite;
+}
+
+@keyframes oneuiSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.oneui-catalog-admin-card {
+  width: min(560px, 95vw) !important;
+  max-height: min(88dvh, 760px) !important;
+  display: flex;
+  flex-direction: column;
+  padding: 0.9rem !important;
+  gap: 0.65rem;
+}
+
+.oneui-admin-scroll-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  overflow-y: auto;
+  padding-right: 0.1rem;
+  min-height: 0;
+}
+
+.oneui-admin-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.75rem;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.oneui-admin-banner.success {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #10b981;
+}
+
+.oneui-admin-banner.error {
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #ef4444;
+}
+
+.oneui-admin-token-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.oneui-admin-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--oneui-accent);
+  text-decoration: none;
+}
+
+.oneui-admin-upload-grid {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  margin-top: 0.25rem;
+}
+
+@media (max-width: 440px) {
+  .oneui-admin-upload-grid {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+.oneui-admin-dropzone {
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+  border-radius: 0.8rem;
+  border: 1.5px dashed var(--oneui-border);
+  background: var(--oneui-thumb-bg);
+  color: var(--oneui-text-secondary);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  overflow: hidden;
+  padding: 0;
+}
+
+.oneui-admin-preview-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.oneui-admin-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.7rem;
+  color: var(--oneui-text-secondary);
+  cursor: pointer;
+}
+
+.oneui-admin-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+}
+
+.oneui-admin-item-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.38rem 0.45rem;
+  border-radius: 0.7rem;
+  background: var(--oneui-surface-subtle);
+  border: 1px solid var(--oneui-border-subtle);
+}
+
+.oneui-admin-item-thumb {
+  width: 42px;
+  height: 42px;
+  border-radius: 0.5rem;
+  background: var(--oneui-thumb-bg);
+  object-fit: contain;
+  flex-shrink: 0;
+}

@@ -44,7 +44,7 @@ export function resolveDynamicFrameTextLayout(params: {
   if (!frame.dynamicTextEnabled) return [];
 
   const textScale = (frame.dynamicTextScale || 100) / 100;
-  const hasEmblem = hasCenterBottomEmblem(frame.pngDataUrl);
+  const hasEmblem = Boolean(frame.hasBottomEmblem) || hasCenterBottomEmblem(frame.pngDataUrl);
 
   let pos =
     frame.dynamicTextPosition ||

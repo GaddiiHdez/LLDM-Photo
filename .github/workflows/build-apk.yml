@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'catalog/**'
+      - 'docs/**'
+      - 'README.md'
+      - '.github/workflows/sync-catalog.yml'
   workflow_dispatch:
 
 permissions:

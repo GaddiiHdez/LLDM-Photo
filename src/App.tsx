@@ -8,7 +8,9 @@ import { PreviewStage } from './components/PreviewStage';
 import { SidebarControls } from './components/SidebarControls';
 import { ExportModal, type ExportSummaryInfo } from './components/ExportModal';
 import { UpdateModal } from './components/UpdateModal';
+import { CatalogAdminModal } from './components/CatalogAdminModal';
 import { checkForUpdate, type UpdateInfo } from './services/updateService';
+import { syncRemoteCatalog } from './services/remoteCatalogService';
 import { consumePendingSharedFiles, subscribeSharedFiles } from './services/shareReceiver';
 import { APP_VERSION } from './version';
 
@@ -189,8 +191,15 @@ export const App: React.FC = () => {
     }, 2800);
   };
 
-  // In-App Update Checker State
+  // In-App Update Checker & Remote Catalog Admin State
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [isCatalogAdminOpen, setIsCatalogAdminOpen] = useState(() => {
+    try {
+      return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const [hasUpdateBadge, setHasUpdateBadge] = useState(false);
 
@@ -205,6 +214,20 @@ export const App: React.FC = () => {
           if (dismissed !== info.latestVersion) {
             setIsUpdateModalOpen(true);
           }
+        }
+      })
+      .catch(() => {
+        // Modo offline silencioso
+      });
+
+    // Sincronizar catálogo remoto de marcos/logos silenciosamente al arrancar
+    syncRemoteCatalog()
+      .then((res) => {
+        if (res.ok && res.addedFrames + res.addedLogos > 0) {
+          const totalNew = res.addedFrames + res.addedLogos;
+          showToast(
+            `Catálogo actualizado: ${totalNew} ${totalNew === 1 ? 'recurso nuevo' : 'recursos nuevos'} disponible${totalNew === 1 ? '' : 's'} offline.`
+          );
         }
       })
       .catch(() => {
@@ -1403,6 +1426,7 @@ export const App: React.FC = () => {
         onToggleTheme={toggleTheme}
         onOpenGrid={() => setActiveStudioTab((current) => current === 'filmstrip' ? 'develop' : 'filmstrip')}
         onOpenAbout={() => setIsUpdateModalOpen(true)}
+        onOpenCatalogAdmin={() => setIsCatalogAdminOpen(true)}
         onSingleExport={handleSingleExport}
         onSingleShare={handleSingleShare}
         onExportBatch={handleExportBatch}
@@ -1514,6 +1538,13 @@ export const App: React.FC = () => {
           }
         }}
         initialInfo={updateInfo}
+      />
+
+      {/* Modal Administrador de Catálogo Remoto */}
+      <CatalogAdminModal
+        isOpen={isCatalogAdminOpen}
+        onClose={() => setIsCatalogAdminOpen(false)}
+        onNotify={(msg, isError) => showToast(isError ? `⚠ ${msg}` : msg)}
       />
 
       {/* Bottom Sheet One UI: Confirmación y Previsualización de Alcance de Acción Global en Lote */}

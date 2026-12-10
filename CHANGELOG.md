@@ -4,6 +4,15 @@ Todas las actualizaciones y mejoras notables de BereaSnap están documentadas en
 
 ---
 
+## [1.9.0] - 2026-12-10
+
+### ☁️ Catálogo Remoto Offline y Administrador Integrado (Cero Recompilación de APK)
+* **Sincronización Remota de Marcos y Logos (`OTA`)**: BereaSnap consulta automáticamente `catalog/catalog.json` en GitHub al iniciar (y con el botón **Nube** en *Marcos* / *Logo*) para descargar recursos nuevos o actualizados en IndexedDB y usarlos **100% offline** sin esperar ni instalar nuevos APKs.
+* **Panel Administrador Remoto Integrado (`Menú ⋮ → Administrar catálogo remoto` o `?admin=1`)**: Sube, previsualiza, renombra, configura texto dinámico / protección de emblema o elimina marcos y logos directamente desde la app o navegador usando tu GitHub Personal Access Token (`Contents: Read & Write`).
+* **Automatización Sin Compilar APK**: Subir o modificar recursos en `catalog/frames/` o `catalog/logos/` actualiza automáticamente `catalog/catalog.json` en GitHub sin disparar nuevas compilaciones de APK.
+
+---
+
 ## [1.8.2] - 2026-12-06
 
 ### 🖼️ Nuevos Marcos Oficiales del 12º Aniversario (V1)

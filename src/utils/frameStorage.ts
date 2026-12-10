@@ -1,5 +1,6 @@
 import type { FrameSettings, WatermarkSettings, CropSettings } from '../types/editor';
 import { idbGet, idbSet } from './idbStorage';
+import { reconcileCatalogItems } from './remoteCatalogModel';
 
 export interface SavedPngFrame {
   id: string;
@@ -8,7 +9,10 @@ export interface SavedPngFrame {
   createdAt: string;
   isDefault?: boolean;
   isOfficial?: boolean;
+  isRemote?: boolean;
+  remoteVersion?: string;
   isDynamic?: boolean;
+  hasBottomEmblem?: boolean;
   defaultEventTitle?: string;
 }
 
@@ -19,6 +23,7 @@ export interface DefaultAppSettings {
 }
 
 const STORAGE_KEY_FRAMES = 'bereasnap_saved_png_frames';
+const STORAGE_KEY_REMOTE_FRAMES = 'bereasnap_remote_frames_catalog';
 const STORAGE_KEY_DEFAULTS = 'bereasnap_default_app_settings';
 
 export const BUILTIN_FRAMES: SavedPngFrame[] = [
@@ -52,8 +57,13 @@ export const BUILTIN_FRAMES: SavedPngFrame[] = [
   },
 ];
 
-// Caché en memoria sincronizada con IndexedDB + migración desde localStorage
+// Cachés en memoria sincronizadas con IndexedDB + migración desde localStorage
 let memoryUserFrames: SavedPngFrame[] | null = null;
+let memoryRemoteFrames: SavedPngFrame[] | null = null;
+
+function isSystemFrame(f: SavedPngFrame): boolean {
+  return Boolean(f.isOfficial || f.isRemote || f.id.startsWith('official-frame-') || f.id.startsWith('remote-frame-'));
+}
 
 function readInitialUserFrames(): SavedPngFrame[] {
   if (memoryUserFrames !== null) return memoryUserFrames;
@@ -62,7 +72,7 @@ function readInitialUserFrames(): SavedPngFrame[] {
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        memoryUserFrames = parsed.filter((f: SavedPngFrame) => !f.id.startsWith('official-frame-'));
+        memoryUserFrames = parsed.filter((f: SavedPngFrame) => !isSystemFrame(f));
         return memoryUserFrames;
       }
     }
@@ -71,6 +81,24 @@ function readInitialUserFrames(): SavedPngFrame[] {
   }
   memoryUserFrames = [];
   return memoryUserFrames;
+}
+
+function readInitialRemoteFrames(): SavedPngFrame[] {
+  if (memoryRemoteFrames !== null) return memoryRemoteFrames;
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_REMOTE_FRAMES);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        memoryRemoteFrames = parsed;
+        return memoryRemoteFrames;
+      }
+    }
+  } catch (err) {
+    console.warn('Error leyendo marcos remotos desde localStorage:', err);
+  }
+  memoryRemoteFrames = [];
+  return memoryRemoteFrames;
 }
 
 function persistUserFrames(userFrames: SavedPngFrame[]): void {
@@ -88,29 +116,71 @@ function persistUserFrames(userFrames: SavedPngFrame[]): void {
   }
 }
 
+export async function persistRemotePngFrames(remoteFrames: SavedPngFrame[]): Promise<SavedPngFrame[]> {
+  memoryRemoteFrames = remoteFrames;
+  await idbSet(STORAGE_KEY_REMOTE_FRAMES, remoteFrames).catch(() => {});
+  try {
+    const serialized = JSON.stringify(remoteFrames);
+    if (serialized.length < 4_200_000) {
+      localStorage.setItem(STORAGE_KEY_REMOTE_FRAMES, serialized);
+    } else {
+      localStorage.removeItem(STORAGE_KEY_REMOTE_FRAMES);
+    }
+  } catch {
+    // Ignorar QuotaExceededError; IndexedDB guarda todos los marcos remotos offline
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('bereasnap-storage-updated'));
+  }
+  return getSavedPngFrames();
+}
+
+export function getCachedRemotePngFrames(): SavedPngFrame[] {
+  return readInitialRemoteFrames();
+}
+
+export async function loadCachedRemotePngFramesAsync(): Promise<SavedPngFrame[]> {
+  const idbRemote = await idbGet<SavedPngFrame[]>(STORAGE_KEY_REMOTE_FRAMES);
+  if (Array.isArray(idbRemote)) {
+    memoryRemoteFrames = idbRemote;
+    return idbRemote;
+  }
+  return readInitialRemoteFrames();
+}
+
 // Hidratar asíncronamente desde IndexedDB al arrancar la app
 (async function hydrateFramesFromIDB() {
-  const idbFrames = await idbGet<SavedPngFrame[]>(STORAGE_KEY_FRAMES);
+  const [idbFrames, idbRemote] = await Promise.all([
+    idbGet<SavedPngFrame[]>(STORAGE_KEY_FRAMES),
+    idbGet<SavedPngFrame[]>(STORAGE_KEY_REMOTE_FRAMES),
+  ]);
+  let updated = false;
+
   if (Array.isArray(idbFrames) && idbFrames.length > 0) {
-    const clean = idbFrames.filter((f) => !f.id.startsWith('official-frame-'));
-    memoryUserFrames = clean;
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('bereasnap-storage-updated'));
-    }
+    memoryUserFrames = idbFrames.filter((f) => !isSystemFrame(f));
+    updated = true;
   } else {
     const initial = readInitialUserFrames();
     if (initial.length > 0) {
       await idbSet(STORAGE_KEY_FRAMES, initial);
     }
   }
+
+  if (Array.isArray(idbRemote)) {
+    memoryRemoteFrames = idbRemote;
+    updated = true;
+  }
+
+  if (updated && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('bereasnap-storage-updated'));
+  }
 })();
 
 /**
- * Obtiene la lista de marcos PNG oficiales y guardados por el usuario
+ * Obtiene la lista de marcos PNG oficiales, remotos sincronizados y guardados por el usuario
  */
 export function getSavedPngFrames(): SavedPngFrame[] {
-  const userFrames = readInitialUserFrames();
-  return [...BUILTIN_FRAMES, ...userFrames];
+  return reconcileCatalogItems(BUILTIN_FRAMES, readInitialRemoteFrames(), readInitialUserFrames());
 }
 
 /**
@@ -133,20 +203,20 @@ export function savePngFrame(name: string, pngDataUrl: string, isDefault: boolea
 
   persistUserFrames(userFrames);
 
-  return [...BUILTIN_FRAMES, ...userFrames];
+  return getSavedPngFrames();
 }
 
 /**
- * Elimina un marco PNG de la biblioteca (resguardando los marcos oficiales)
+ * Elimina un marco PNG de la biblioteca (resguardando los marcos oficiales y remotos)
  */
 export function deleteSavedPngFrame(id: string): SavedPngFrame[] {
-  if (id.startsWith('official-frame-')) {
+  if (id.startsWith('official-frame-') || id.startsWith('remote-frame-')) {
     return getSavedPngFrames();
   }
   const current = readInitialUserFrames();
-  const updatedUserFrames = current.filter((f) => f.id !== id && !f.id.startsWith('official-frame-'));
+  const updatedUserFrames = current.filter((f) => f.id !== id && !isSystemFrame(f));
   persistUserFrames(updatedUserFrames);
-  return [...BUILTIN_FRAMES, ...updatedUserFrames];
+  return getSavedPngFrames();
 }
 
 /**
@@ -154,13 +224,13 @@ export function deleteSavedPngFrame(id: string): SavedPngFrame[] {
  */
 export function renameSavedPngFrame(id: string, newName: string): SavedPngFrame[] {
   const trimmed = newName.trim();
-  if (!trimmed || id.startsWith('official-frame-')) {
+  if (!trimmed || id.startsWith('official-frame-') || id.startsWith('remote-frame-')) {
     return getSavedPngFrames();
   }
   const current = readInitialUserFrames();
   const updatedUserFrames = current.map((f) => (f.id === id ? { ...f, name: trimmed } : f));
   persistUserFrames(updatedUserFrames);
-  return [...BUILTIN_FRAMES, ...updatedUserFrames];
+  return getSavedPngFrames();
 }
 
 /**
@@ -170,7 +240,11 @@ export function setDefaultPngFrame(id: string): SavedPngFrame[] {
   const current = readInitialUserFrames();
   const updatedUser = current.map((f) => ({ ...f, isDefault: f.id === id }));
   persistUserFrames(updatedUser);
-  return [...BUILTIN_FRAMES.map((f) => ({ ...f, isDefault: f.id === id })), ...updatedUser];
+  return reconcileCatalogItems(
+    BUILTIN_FRAMES.map((f) => ({ ...f, isDefault: f.id === id })),
+    readInitialRemoteFrames().map((f) => ({ ...f, isDefault: f.id === id })),
+    updatedUser
+  );
 }
 
 /**
