@@ -33,6 +33,21 @@ export function isAspectRatioMismatched(
   return Math.abs(photoRatio - frameRatio) > threshold;
 }
 
+export function fitFontSizeToWidth(
+  text: string,
+  baseFontSize: number,
+  maxW: number,
+  minFontSize: number = 9
+): number {
+  const len = text.trim().length;
+  if (len <= 0 || maxW <= 0) return baseFontSize;
+  // Estimación conservadora para tipografía serif en mayúsculas (Cinzel ~0.66em por carácter)
+  const estimatedWidth = len * baseFontSize * 0.66;
+  if (estimatedWidth <= maxW) return baseFontSize;
+  const scaled = Math.floor(baseFontSize * (maxW / estimatedWidth));
+  return Math.max(minFontSize, scaled);
+}
+
 export function resolveDynamicFrameTextLayout(params: {
   frame: FrameSettings;
   frameDrawX: number;
@@ -63,28 +78,29 @@ export function resolveDynamicFrameTextLayout(params: {
   const commands: DynamicTextDrawCommand[] = [];
 
   if (pos === 'centenario-left') {
-    const wingY = frameDrawY + frameDrawH * 0.984;
+    const wingY = frameDrawY + frameDrawH * 0.981;
+    const wingMaxW = frameDrawW * 0.275;
     if (leftText.length > 0) {
-      const fontSize = Math.max(11, Math.round(frameDrawH * 0.018 * textScale));
+      const baseSize = Math.max(11, Math.round(frameDrawH * 0.0175 * textScale));
       commands.push({
         text: leftText,
-        x: frameDrawX + frameDrawW * 0.085,
+        x: frameDrawX + frameDrawW * 0.095,
         y: wingY,
-        maxW: frameDrawW * 0.295,
+        maxW: wingMaxW,
         align: 'left',
-        fontSize,
+        fontSize: fitFontSizeToWidth(leftText, baseSize, wingMaxW),
         fontFamily: `'Cinzel', 'Cinzel Decorative', 'Times New Roman', 'Georgia', serif`,
       });
     }
     if (rightText.length > 0) {
-      const fontSize = Math.max(11, Math.round(frameDrawH * 0.017 * textScale));
+      const baseSize = Math.max(11, Math.round(frameDrawH * 0.0165 * textScale));
       commands.push({
         text: rightText,
-        x: frameDrawX + frameDrawW * 0.915,
+        x: frameDrawX + frameDrawW * 0.905,
         y: wingY,
-        maxW: frameDrawW * 0.295,
+        maxW: wingMaxW,
         align: 'right',
-        fontSize,
+        fontSize: fitFontSizeToWidth(rightText, baseSize, wingMaxW),
         fontFamily: `'Cinzel', 'Cinzel Decorative', 'Times New Roman', 'Georgia', serif`,
       });
     }
@@ -94,17 +110,17 @@ export function resolveDynamicFrameTextLayout(params: {
   const combined = [leftText, rightText].filter(Boolean).join('  •  ');
   if (!combined) return [];
 
-  const textY = frameDrawY + frameDrawH * (hasEmblem ? 0.984 : 0.975);
-  const fontSize = Math.max(11, Math.round(frameDrawH * (hasEmblem ? 0.018 : 0.02) * textScale));
-  const safeMaxW = hasEmblem ? frameDrawW * 0.33 : frameDrawW * 0.84;
+  const textY = frameDrawY + frameDrawH * (hasEmblem ? 0.981 : 0.975);
+  const baseFontSize = Math.max(11, Math.round(frameDrawH * (hasEmblem ? 0.0175 : 0.02) * textScale));
+  const safeMaxW = hasEmblem ? frameDrawW * 0.30 : frameDrawW * 0.84;
 
   let textX = frameDrawX + frameDrawW * 0.5;
   let align: 'left' | 'center' | 'right' = 'center';
   if (pos === 'bottom-left') {
-    textX = frameDrawX + frameDrawW * (hasEmblem ? 0.075 : 0.055);
+    textX = frameDrawX + frameDrawW * (hasEmblem ? 0.09 : 0.055);
     align = 'left';
   } else if (pos === 'bottom-right') {
-    textX = frameDrawX + frameDrawW * (hasEmblem ? 0.925 : 0.945);
+    textX = frameDrawX + frameDrawW * (hasEmblem ? 0.91 : 0.945);
     align = 'right';
   }
 
@@ -114,7 +130,7 @@ export function resolveDynamicFrameTextLayout(params: {
     y: textY,
     maxW: safeMaxW,
     align,
-    fontSize,
+    fontSize: fitFontSizeToWidth(combined, baseFontSize, safeMaxW),
     fontFamily: `'Cinzel', 'Outfit', sans-serif`,
   });
   return commands;

@@ -4,6 +4,11 @@ Todas las actualizaciones y mejoras notables de BereaSnap están documentadas en
 
 ---
 
+## [1.9.6] - 2026-12-10
+### Mejorado
+- Auto-ajuste de fuente y márgenes laterales/inferiores reforzados en marcos con pleca y emblema (como Centenario) para evitar choques de texto.
+- Nombres de tarjetas en Catálogo a 2 líneas completas sin recorte y notificaciones flotantes (`toast`) más compactas.
+
 ## [1.9.5] - 2026-12-10
 ### Agregado
 - Redactor de notas para publicaciones (`PostNoteModal`) accesible desde el menú `⋮` con pre-llenado automático de evento y fecha de la sesión.

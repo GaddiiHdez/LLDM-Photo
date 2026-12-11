@@ -28,6 +28,7 @@ import {
   hasCenterBottomEmblem,
   isAspectRatioMismatched,
   resolveDynamicFrameTextLayout,
+  fitFontSizeToWidth,
 } from '../src/utils/frameLayout';
 import { validateIncomingMediaFiles } from '../src/utils/fileValidation';
 import {
@@ -416,6 +417,13 @@ describe('frameLayout (zonas seguras de texto y proporción de marcos)', () => {
     assert.equal(cmds.length, 0);
     assert.equal(isAspectRatioMismatched(0.8, 1.5), true);
     assert.equal(isAspectRatioMismatched(1.48, 1.5), false);
+  });
+
+  it('auto-ajusta el tamaño de fuente cuando el texto es largo para no chocar con el marco Centenario', () => {
+    const fitted = fitFontSizeToWidth('REUNIÓN ESPECIAL DE ANIVERSARIO', 36, 400);
+    assert.ok(fitted < 36 && fitted >= 9);
+    const shortFitted = fitFontSizeToWidth('ORACIÓN', 36, 400);
+    assert.equal(shortFitted, 36);
   });
 });
 

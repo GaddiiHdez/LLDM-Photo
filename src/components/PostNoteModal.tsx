@@ -153,7 +153,10 @@ export const PostNoteModal: React.FC<PostNoteModalProps> = ({
             <div>
               <h3 style={{ margin: 0, fontSize: '0.96rem' }}>Redactar nota</h3>
               <span style={{ fontSize: '0.67rem', color: 'var(--oneui-text-secondary)' }}>
-                {examples.length} {examples.length === 1 ? 'ejemplo' : 'ejemplos'} de tu estilo guardados
+                {examples.length}{' '}
+                {examples.length === 1
+                  ? 'ejemplo de tu estilo guardado'
+                  : 'ejemplos de tu estilo guardados'}
               </span>
             </div>
           </div>
