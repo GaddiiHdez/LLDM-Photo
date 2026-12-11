@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Cloud,
   CheckCircle2,
@@ -498,7 +499,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
     setIsUploadOpen(true);
   };
 
-  return (
+  return createPortal(
     <div
       className="oneui-catalog-studio-overlay"
       role="dialog"
@@ -533,11 +534,11 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
             <ChevronLeft size={20} />
           </button>
           <div style={{ minWidth: 0 }}>
-            <h2 className="oneui-catalog-studio-title">Galería de Recursos</h2>
+            <h2 className="oneui-catalog-studio-title">Catálogo</h2>
             <span className="oneui-catalog-studio-sub">
               {localMeta
                 ? `Nube v${manifest?.catalogVersion ?? localMeta.catalogVersion} • ${cards.length} recursos`
-                : `Catálogo ${cards.length} recursos`}
+                : `${cards.length} recursos`}
             </span>
           </div>
         </div>
@@ -697,7 +698,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
           </div>
         </div>
 
-        <div className="oneui-catalog-toolbar-row">
+        <div className="oneui-catalog-toolbar-row oneui-catalog-filter-row">
           <div className="oneui-chips-row compact">
             {categoryFilter !== 'logo' && (
               <>
@@ -933,7 +934,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
       {/* Modal secundario: Subir nuevo PNG con vista previa */}
       {isUploadOpen && (
         <div
-          className="modal-backdrop modal-backdrop-center"
+          className="modal-backdrop modal-backdrop-center oneui-catalog-submodal-backdrop"
           onClick={() => !isPublishing && setIsUploadOpen(false)}
         >
           <div
@@ -1065,7 +1066,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
       {/* Modal secundario: Inspector Visual Grande / Editor de Tarjeta */}
       {inspectedCard && (
         <div
-          className="modal-backdrop modal-backdrop-center"
+          className="modal-backdrop modal-backdrop-center oneui-catalog-submodal-backdrop"
           onClick={() => !isPublishing && setInspectedCard(null)}
         >
           <div
@@ -1218,6 +1219,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 };

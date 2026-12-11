@@ -4,6 +4,14 @@ Todas las actualizaciones y mejoras notables de BereaSnap están documentadas en
 
 ---
 
+## [1.9.4] - 2026-12-10
+
+### 🛠️ Corrección Visual del Catálogo Remoto (Cero Transparencia y Cero Solapamiento)
+* **Fondo Sólido y Portal Raíz**: Corregida la variable de fondo indefinida (`--oneui-app-bg` → `--bg-primary`) y renderizado en `document.body` para eliminar por completo la superposición de la pantalla de inicio debajo de la Galería del Catálogo.
+* **Cabecera y Filtros Compactos en Móvil**: Título legible (`Catálogo`) sin truncarse y barra de filtros deslizable en horizontal para dejar mayor espacio a las tarjetas.
+
+---
+
 ## [1.9.3] - 2026-12-10
 
 ### 🧠 Marcos Inteligentes por Orientación (Horizontales y Verticales Independientes)
