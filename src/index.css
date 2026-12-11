@@ -6405,22 +6405,357 @@ input[type="range"] {
   }
 }
 
-.oneui-catalog-admin-card {
-  width: min(560px, 95vw) !important;
-  max-height: min(88dvh, 760px) !important;
+.oneui-catalog-studio-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: var(--oneui-app-bg);
+  color: var(--oneui-text);
   display: flex;
   flex-direction: column;
-  padding: 0.9rem !important;
-  gap: 0.65rem;
+  height: 100dvh;
+  overflow: hidden;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-.oneui-admin-scroll-body {
+.oneui-catalog-studio-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding: 0.65rem 0.85rem;
+  background: var(--oneui-header-bg);
+  border-bottom: 1px solid var(--oneui-border-subtle);
+  flex-shrink: 0;
+}
+
+.oneui-catalog-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.oneui-catalog-studio-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.oneui-catalog-studio-sub {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--oneui-text-secondary);
+}
+
+.oneui-catalog-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+.oneui-catalog-auth-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 32px;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--oneui-accent);
+  font-size: 0.69rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.oneui-catalog-auth-pill.connected {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
+}
+
+.oneui-catalog-auth-drawer {
+  padding: 0.65rem 0.85rem;
+  background: var(--oneui-sheet-bg);
+  border-bottom: 1px solid var(--oneui-border);
   display: flex;
   flex-direction: column;
-  gap: 0.55rem;
-  overflow-y: auto;
-  padding-right: 0.1rem;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.oneui-catalog-toolbar {
+  padding: 0.6rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  background: var(--oneui-sheet-bg);
+  border-bottom: 1px solid var(--oneui-border-subtle);
+  flex-shrink: 0;
+}
+
+.oneui-catalog-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.oneui-catalog-search-box {
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  flex: 1 1 190px;
+  max-width: 300px;
+  min-height: 34px;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: var(--oneui-surface-subtle);
+  border: 1px solid var(--oneui-border);
+}
+
+.oneui-catalog-gallery-scroll {
+  flex: 1;
   min-height: 0;
+  overflow-y: auto;
+  padding: 0.85rem;
+}
+
+.oneui-catalog-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  gap: 0.8rem;
+}
+
+@media (max-width: 520px) {
+  .oneui-catalog-gallery-grid {
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 0.65rem;
+  }
+  .hide-xs-label {
+    display: none;
+  }
+}
+
+.oneui-catalog-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--oneui-surface-card);
+  border: 1px solid var(--oneui-border);
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.oneui-catalog-card:hover {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.oneui-catalog-card-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border: none;
+  padding: 0.45rem;
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.oneui-catalog-card-stage.checker,
+.oneui-catalog-inspector-stage.checker {
+  background-color: var(--oneui-thumb-bg);
+  background-image:
+    linear-gradient(45deg, rgba(128, 128, 128, 0.14) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(128, 128, 128, 0.14) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(128, 128, 128, 0.14) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(128, 128, 128, 0.14) 75%);
+  background-size: 18px 18px;
+  background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+}
+
+.oneui-catalog-card-stage.photo,
+.oneui-catalog-inspector-stage.photo {
+  background: #0d111a;
+}
+
+.oneui-catalog-sample-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.88;
+}
+
+.oneui-catalog-card-img {
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.32));
+}
+
+.oneui-catalog-source-badge {
+  position: absolute;
+  top: 0.42rem;
+  left: 0.42rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.16rem 0.46rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  backdrop-filter: blur(8px);
+}
+
+.oneui-catalog-source-badge.remote {
+  background: rgba(245, 158, 11, 0.9);
+  color: #ffffff;
+}
+
+.oneui-catalog-source-badge.builtin {
+  background: rgba(15, 23, 42, 0.78);
+  color: #e2e8f0;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.oneui-catalog-dims-badge {
+  position: absolute;
+  bottom: 0.42rem;
+  left: 0.42rem;
+  z-index: 2;
+  padding: 0.14rem 0.44rem;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: rgba(10, 14, 24, 0.78);
+  color: #f8fafc;
+  backdrop-filter: blur(6px);
+}
+
+.oneui-catalog-card-body {
+  padding: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+  flex: 1;
+}
+
+.oneui-catalog-card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.oneui-catalog-card-title-row strong {
+  font-size: 0.77rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.oneui-catalog-flags-row {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.oneui-mini-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.12rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.61rem;
+  font-weight: 600;
+  background: var(--oneui-surface-subtle);
+  color: var(--oneui-text-secondary);
+}
+
+.oneui-mini-flag.on {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--oneui-accent);
+}
+
+.oneui-catalog-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: auto;
+  padding-top: 0.2rem;
+}
+
+.oneui-catalog-empty-state {
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.55rem;
+  color: var(--oneui-text-secondary);
+  font-size: 0.8rem;
+}
+
+.oneui-catalog-submodal {
+  width: min(500px, 94vw) !important;
+  max-height: min(90dvh, 720px) !important;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.95rem !important;
+}
+
+.oneui-catalog-upload-stage,
+.oneui-catalog-inspector-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  border-radius: 0.9rem;
+  overflow: hidden;
+  border: 1.5px dashed var(--oneui-border);
+  background: var(--oneui-thumb-bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  cursor: pointer;
+}
+
+.oneui-catalog-inspector-stage {
+  border-style: solid;
+  cursor: default;
+}
+
+.oneui-catalog-upload-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--oneui-text-secondary);
+  font-size: 0.74rem;
 }
 
 .oneui-admin-banner {

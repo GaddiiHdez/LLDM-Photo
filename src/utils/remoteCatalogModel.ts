@@ -94,3 +94,22 @@ export function createCatalogAssetId(kind: 'frame' | 'logo', filename: string): 
   const prefix = kind === 'frame' ? 'remote-frame' : 'remote-logo';
   return `${prefix}-${stem || Date.now()}`;
 }
+
+export function moveCatalogItem<T extends { id: string }>(
+  list: T[],
+  id: string,
+  direction: 'up' | 'down' | 'top'
+): T[] {
+  const idx = list.findIndex((item) => item.id === id);
+  if (idx < 0) return list;
+  const copy = [...list];
+  const [target] = copy.splice(idx, 1);
+  if (direction === 'top') {
+    copy.unshift(target);
+  } else if (direction === 'up') {
+    copy.splice(Math.max(0, idx - 1), 0, target);
+  } else {
+    copy.splice(Math.min(copy.length, idx + 1), 0, target);
+  }
+  return copy;
+}

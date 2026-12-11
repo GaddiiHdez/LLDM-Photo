@@ -7,6 +7,7 @@ import {
 } from '../version';
 import {
   createCatalogAssetId,
+  moveCatalogItem,
   planRemoteAssetSync,
   sanitizeCatalogAssetFilename,
   type RemoteCatalogFrameEntry,
@@ -464,10 +465,12 @@ export async function publishCatalogResource(params: {
   isDynamic?: boolean;
   hasBottomEmblem?: boolean;
   defaultEventTitle?: string;
+  replaceId?: string;
+  replaceFile?: string;
 }): Promise<RemoteCatalogManifest> {
   const extMatch = params.file.name.match(/\.([a-z0-9]+)$/i);
   const ext = extMatch ? extMatch[1].toLowerCase() : 'png';
-  const cleanFilename = sanitizeCatalogAssetFilename(params.name || params.file.name, ext);
+  const cleanFilename = params.replaceFile || sanitizeCatalogAssetFilename(params.name || params.file.name, ext);
   const folder = params.kind === 'frame' ? 'catalog/frames' : 'catalog/logos';
   const repoPath = `${folder}/${cleanFilename}`;
 
@@ -488,7 +491,7 @@ export async function publishCatalogResource(params: {
 
   // Actualizar catalog/catalog.json inmediatamente
   const { manifest, sha: manifestSha } = await fetchRemoteCatalogForAdmin(params.token);
-  const id = createCatalogAssetId(params.kind, cleanFilename);
+  const id = params.replaceId || createCatalogAssetId(params.kind, cleanFilename);
   const nowIso = new Date().toISOString();
 
   let nextFrames = [...manifest.frames];
@@ -647,6 +650,37 @@ export async function deleteCatalogResource(params: {
     repoPath: 'catalog/catalog.json',
     base64Content: utf8ToBase64(`${JSON.stringify(nextManifest, null, 2)}\n`),
     message: `chore(catalog): remove entry ${params.id}`,
+    sha: manifestSha,
+  });
+
+  return nextManifest;
+}
+
+export async function moveCatalogResource(params: {
+  token: string;
+  kind: 'frame' | 'logo';
+  id: string;
+  direction: 'up' | 'down' | 'top';
+}): Promise<RemoteCatalogManifest> {
+  const { manifest, sha: manifestSha } = await fetchRemoteCatalogForAdmin(params.token);
+  const nextManifest: RemoteCatalogManifest = {
+    catalogVersion: Number(manifest.catalogVersion || 0) + 1,
+    updatedAt: new Date().toISOString(),
+    frames:
+      params.kind === 'frame'
+        ? moveCatalogItem(manifest.frames, params.id, params.direction)
+        : manifest.frames,
+    logos:
+      params.kind === 'logo'
+        ? moveCatalogItem(manifest.logos, params.id, params.direction)
+        : manifest.logos,
+  };
+
+  await commitGitHubFile({
+    token: params.token,
+    repoPath: 'catalog/catalog.json',
+    base64Content: utf8ToBase64(`${JSON.stringify(nextManifest, null, 2)}\n`),
+    message: `chore(catalog): reorder ${params.kind} ${params.id}`,
     sha: manifestSha,
   });
 

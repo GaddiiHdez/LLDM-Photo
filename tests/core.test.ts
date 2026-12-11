@@ -24,6 +24,7 @@ import {
 } from '../src/utils/frameLayout';
 import { validateIncomingMediaFiles } from '../src/utils/fileValidation';
 import {
+  moveCatalogItem,
   planRemoteAssetSync,
   reconcileCatalogItems,
   sanitizeCatalogAssetFilename,
@@ -453,6 +454,16 @@ describe('remoteCatalogModel (sincronización y conciliación OTA offline)', () 
       ['official-1', 'remote-frame-a', 'png-frame-user']
     );
     assert.equal(sanitizeCatalogAssetFilename('12º Aniversario V2!'), '12-aniversario-v2.png');
+
+    const reordered = moveCatalogItem(
+      [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
+      'c',
+      'top'
+    );
+    assert.deepEqual(
+      reordered.map((x) => x.id),
+      ['c', 'a', 'b']
+    );
   });
 
   it('protege centro inferior si el marco remoto trae hasBottomEmblem=true aunque el archivo sea genérico', () => {

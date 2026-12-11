@@ -4,6 +4,15 @@ Todas las actualizaciones y mejoras notables de BereaSnap están documentadas en
 
 ---
 
+## [1.9.1] - 2026-12-10
+
+### 🖼️ Galería de Estudio para Administración del Catálogo
+* **Espacio Completo Tipo Galería (`Administrar catálogo remoto`)**: Tarjetas amplias con tablero de transparencia y conmutador instantáneo **Transparencia / Sobre foto**, mostrando dimensiones reales (`Vertical` / `Horizontal`), etiquetas de origen (`Nube` / `Base APK`) y búsqueda por nombre.
+* **Filtros Dinámicos y Orden en la App**: Filtra por *Todos / Marcos / Logos* y *Vertical / Horizontal*, reordena prioridades en el catálogo remoto (`↑` / `↓`), inspecciona en tamaño grande sobre foto de prueba o reemplaza archivos PNG sin tener que eliminar y recrear.
+* **Conexión GitHub Discreta**: Pill compacta `GitHub ✓` / `Conectar` colapsable en la cabecera para aprovechar toda la pantalla durante la gestión visual.
+
+---
+
 ## [1.9.0] - 2026-12-10
 
 ### ☁️ Catálogo Remoto Offline y Administrador Integrado (Cero Recompilación de APK)

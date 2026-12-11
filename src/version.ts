@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.9.0';
+export const APP_VERSION = '1.9.1';
 export const GITHUB_REPO = 'GaddiiHdez/LLDM-Photo';
 export const GITHUB_BRANCH = 'main';
 export const GITHUB_RELEASES_API = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
