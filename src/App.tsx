@@ -9,6 +9,7 @@ import { SidebarControls } from './components/SidebarControls';
 import { ExportModal, type ExportSummaryInfo } from './components/ExportModal';
 import { UpdateModal } from './components/UpdateModal';
 import { CatalogAdminModal } from './components/CatalogAdminModal';
+import { PostNoteModal } from './components/PostNoteModal';
 import { checkForUpdate, type UpdateInfo } from './services/updateService';
 import { syncRemoteCatalog } from './services/remoteCatalogService';
 import { consumePendingSharedFiles, subscribeSharedFiles } from './services/shareReceiver';
@@ -201,6 +202,7 @@ export const App: React.FC = () => {
 
   // In-App Update Checker & Remote Catalog Admin State
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [isPostNoteOpen, setIsPostNoteOpen] = useState(false);
   const [isCatalogAdminOpen, setIsCatalogAdminOpen] = useState(() => {
     try {
       return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('admin') === '1';
@@ -1560,6 +1562,7 @@ export const App: React.FC = () => {
         onOpenGrid={() => setActiveStudioTab((current) => current === 'filmstrip' ? 'develop' : 'filmstrip')}
         onOpenAbout={() => setIsUpdateModalOpen(true)}
         onOpenCatalogAdmin={() => setIsCatalogAdminOpen(true)}
+        onOpenPostNote={() => setIsPostNoteOpen(true)}
         onSingleExport={handleSingleExport}
         onSingleShare={handleSingleShare}
         onExportBatch={handleExportBatch}
@@ -1679,6 +1682,15 @@ export const App: React.FC = () => {
       <CatalogAdminModal
         isOpen={isCatalogAdminOpen}
         onClose={() => setIsCatalogAdminOpen(false)}
+        onNotify={(msg, isError) => showToast(isError ? `⚠ ${msg}` : msg)}
+      />
+
+      {/* Modal Redactor de Nota / Publicación */}
+      <PostNoteModal
+        isOpen={isPostNoteOpen}
+        onClose={() => setIsPostNoteOpen(false)}
+        defaultEventTitle={frame.eventTitle}
+        defaultDateLabel={frame.eventDate}
         onNotify={(msg, isError) => showToast(isError ? `⚠ ${msg}` : msg)}
       />
 

@@ -2,6 +2,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { isNewerVersion } from '../src/services/updateService';
+import {
+  buildOfflinePostNote,
+  addLearnedPostExample,
+  buildDeepSeekMessages,
+  DEFAULT_POST_NOTE_CONFIG,
+  SEED_POST_EXAMPLE,
+} from '../src/utils/postNoteModel';
 import { classifyChurchEvent, formatFrameDate } from '../src/utils/eventClassifier';
 import { processImagePixels, hasActiveCpuFilters } from '../src/utils/pixelFilters';
 import { computeAdaptiveChurchEnhancement, type RawSensorData } from '../src/utils/rawProcessingEngine';
@@ -583,5 +590,45 @@ describe('frameOrientation (marcos independientes H/V y Opción A sin deformaci�
     ];
     const match = findOrientationCounterpartFrame(catalog[0], catalog, 'landscape', {});
     assert.equal(match?.id, 'h');
+  });
+});
+
+describe('postNoteModel (plantillas offline, memoria de estilo y DeepSeek)', () => {
+  it('arma una nota offline con encabezado, cuerpo, cita opcional y hashtags', () => {
+    const note = buildOfflinePostNote({
+      eventTitle: 'Escuela Dominical',
+      dateLabel: 'Domingo 20 de Septiembre 2026',
+      congregation: DEFAULT_POST_NOTE_CONFIG.congregation,
+      contextNote: 'los hermanos escucharon la Carta Apostólica',
+      quoteText: 'Cuando permitimos que Dios intervenga, aparecen caminos.',
+      quoteAuthor: DEFAULT_POST_NOTE_CONFIG.defaultQuoteAuthor,
+      quoteLocation: DEFAULT_POST_NOTE_CONFIG.defaultQuoteLocation,
+      hashtags: DEFAULT_POST_NOTE_CONFIG.hashtags,
+    });
+
+    assert.match(note, /^Escuela Dominical \(Domingo 20 de Septiembre 2026 - La Luz del Mundo/);
+    assert.match(note, /“Cuando permitimos que Dios intervenga, aparecen caminos\.”/);
+    assert.match(note, /#LLDM \| #CentenarioLLDM \| #SiempreUnidos$/);
+  });
+
+  it('guarda ejemplos aprendidos sin duplicar y arma mensajes few-shot para DeepSeek', () => {
+    const list1 = addLearnedPostExample([SEED_POST_EXAMPLE], 'Oración 7pm', 'Oración 7pm\n\nCon fervor se reunió la iglesia.\n\n#LLDM');
+    assert.equal(list1.length, 2);
+    const list2 = addLearnedPostExample(list1, 'Oración 7pm', 'Oración 7pm\n\nCon fervor se reunió la iglesia.\n\n#LLDM');
+    assert.equal(list2.length, 2);
+
+    const msgs = buildDeepSeekMessages(
+      {
+        eventTitle: '12º Aniversario',
+        dateLabel: '10 de Diciembre, 2026',
+        congregation: DEFAULT_POST_NOTE_CONFIG.congregation,
+        hashtags: DEFAULT_POST_NOTE_CONFIG.hashtags,
+      },
+      list2
+    );
+    assert.equal(msgs.length, 2);
+    assert.equal(msgs[0].role, 'system');
+    assert.match(msgs[1].content, /12º Aniversario/);
+    assert.match(msgs[1].content, /EJEMPLO 1/);
   });
 });

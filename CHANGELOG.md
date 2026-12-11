@@ -4,6 +4,12 @@ Todas las actualizaciones y mejoras notables de BereaSnap están documentadas en
 
 ---
 
+## [1.9.5] - 2026-12-10
+### Agregado
+- Redactor de notas para publicaciones (`PostNoteModal`) accesible desde el menú `⋮` con pre-llenado automático de evento y fecha de la sesión.
+- Generación 100% offline con plantillas locales cálidas y soporte opcional de DeepSeek (`deepseek-chat`) con API Key guardada localmente en el dispositivo.
+- Memoria de estilo local: guarda tus publicaciones copiadas para imitar cada vez mejor tu tono, vocabulario y estructura.
+
 ## [1.9.4] - 2026-12-10
 
 ### 🛠️ Corrección Visual del Catálogo Remoto (Cero Transparencia y Cero Solapamiento)

@@ -17,6 +17,7 @@ import {
   ChevronLeft,
   Home,
   Cloud,
+  FileText,
 } from 'lucide-react';
 import type { PhotoItem } from '../types/editor';
 import { APP_VERSION } from '../version';
@@ -36,6 +37,7 @@ interface HeaderProps {
   onOpenGrid?: () => void;
   onOpenAbout?: () => void;
   onOpenCatalogAdmin?: () => void;
+  onOpenPostNote?: () => void;
   onSingleExport?: () => void;
   onSingleShare?: () => void;
   onExportBatch: () => void;
@@ -63,6 +65,7 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenGrid,
   onOpenAbout,
   onOpenCatalogAdmin,
+  onOpenPostNote,
   onSingleShare,
   onExportBatch,
   onUndo,
@@ -306,6 +309,24 @@ export const Header: React.FC<HeaderProps> = ({
                   <span>{theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a negro puro'}</span>
                 </div>
               </button>
+
+              {/* Redactar Nota de Publicación */}
+              {onOpenPostNote && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    onOpenPostNote();
+                  }}
+                  className="oneui-menu-item"
+                >
+                  <FileText size={15} style={{ color: 'var(--oneui-accent)' }} />
+                  <div className="menu-item-text">
+                    <strong>Redactar nota</strong>
+                    <span>Genera la publicación con tu estilo o DeepSeek</span>
+                  </div>
+                </button>
+              )}
 
               {/* Administrador de Catálogo Remoto */}
               {onOpenCatalogAdmin && (

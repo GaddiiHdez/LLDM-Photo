@@ -6995,3 +6995,63 @@ input[type="range"] {
 .oneui-frame-card .frame-card-ori-badge.h {
   background: rgba(217, 119, 6, 0.88);
 }
+
+/* ============================================================
+   16. REDACTOR DE NOTAS / PUBLICACIONES
+   ============================================================ */
+.oneui-postnote-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+@media (max-width: 440px) {
+  .oneui-postnote-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.oneui-postnote-quote-box,
+.oneui-postnote-settings-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.55rem;
+  border-radius: 0.75rem;
+  background: var(--oneui-surface-subtle);
+  border: 1px solid var(--oneui-border-subtle);
+}
+
+.oneui-postnote-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 0.7rem;
+  border: 1px solid var(--oneui-border);
+  background: var(--oneui-surface-subtle);
+  color: var(--oneui-text);
+  font-family: inherit;
+  font-size: 0.78rem;
+  line-height: 1.42;
+  padding: 0.55rem 0.65rem;
+  resize: vertical;
+}
+
+.oneui-postnote-textarea.main {
+  min-height: 170px;
+}
+
+.oneui-postnote-settings-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.42rem 0.55rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--oneui-border-subtle);
+  background: transparent;
+  color: var(--oneui-text-secondary);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
