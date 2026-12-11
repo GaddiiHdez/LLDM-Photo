@@ -4,6 +4,15 @@ Todas las actualizaciones y mejoras notables de BereaSnap están documentadas en
 
 ---
 
+## [1.9.3] - 2026-12-10
+
+### 🧠 Marcos Inteligentes por Orientación (Horizontales y Verticales Independientes)
+* **Separación Automática Horizontal / Vertical**: En sesiones mixtas (ej. fotos horizontales y verticales juntas), al elegir un marco horizontal se aplica solo a las horizontales y un marco vertical solo a las verticales, sin sobrescribirse ni deformarse entre sí.
+* **Cero Estiramiento ni Deformación (Opción A)**: Al aplicar un marco PNG, la proporción de la foto se adapta suavemente al formato del marco (`Al marco`) manteniendo intactas líneas diagonales, escudos y el emblema `12°` / `Centenario`.
+* **Control por Foto y Emparejado en 1 Toque**: Nuevo conmutador `Auto (H/V)` ↔ `Solo esta` en *Marcos*, distintivos visuales `H` / `V` en cada miniatura y sugerencia automática para emparejar las parejas oficiales (p. ej. *12º Aniversario V1 Vertical* ↔ *Horizontal*).
+
+---
+
 ## [1.9.2] - 2026-12-10
 
 ### 🔑 Diagnóstico Claro de Permisos en Catálogo Remoto

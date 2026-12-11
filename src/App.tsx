@@ -67,6 +67,14 @@ import {
   type StudioHistoryEntry,
   type StudioHistoryStack,
 } from './utils/editorHistory';
+import {
+  applyScopedFrameUpdate,
+  getEffectivePhotoOrientation,
+  getOrientationFromDimensions,
+  isStructuralFramePatch,
+  resolveEffectivePhotoFrame,
+  type FrameApplicationScope,
+} from './utils/frameOrientation';
 
 const PRESET_ADJUSTMENTS: Record<PresetType, ImageAdjustments> = {
   'auto-church': computeAdaptiveChurchEnhancement(null),
@@ -293,6 +301,7 @@ export const App: React.FC = () => {
 
   // Tab Activo del Estudio One UI ('develop' | 'crop' | 'presets' | 'frame' | 'filmstrip' | null)
   const [activeStudioTab, setActiveStudioTab] = useState<'develop' | 'crop' | 'presets' | 'frame' | 'filmstrip' | null>('develop');
+  const [frameScope, setFrameScope] = useState<FrameApplicationScope>('orientation');
 
   // Export Modal, Confirmation Summary & Progress State
   const [isExportModalOpen, setIsExportModalOpen] = useState<boolean>(false);
@@ -496,9 +505,49 @@ export const App: React.FC = () => {
       }
     }
 
-    setPhotos((prev) => [...prev, ...newPhotos]);
-    if (!activePhotoId && newPhotos.length > 0) {
-      setActivePhotoId(newPhotos[0].id);
+    let enrichedNewPhotos = newPhotos;
+
+    // Al añadir fotos a una sesión existente, heredar automáticamente el marco compatible por orientación
+    if (!wasSessionEmpty && photosRef.current.length > 0) {
+      const existingByOrientation = new Map<'landscape' | 'portrait', FrameSettings>();
+      for (const existing of photosRef.current) {
+        if (existing.frame) {
+          const ori = getEffectivePhotoOrientation(existing);
+          if (!existingByOrientation.has(ori)) {
+            existingByOrientation.set(ori, existing.frame);
+          }
+        }
+      }
+      if (existingByOrientation.size > 0) {
+        enrichedNewPhotos = await Promise.all(
+          newPhotos.map(async (np) => {
+            const npOri = getEffectivePhotoOrientation(np);
+            const matchedFrame = existingByOrientation.get(npOri);
+            if (!matchedFrame) return np;
+            let nextCrop = np.crop;
+            if (matchedFrame.style === 'custom-png' && matchedFrame.pngDataUrl) {
+              const fRatio = await getFrameAspectRatio(matchedFrame.pngDataUrl);
+              if (fRatio && Math.abs((np.width / np.height) - fRatio) > 0.04) {
+                nextCrop = {
+                  ...np.crop,
+                  aspectRatio: 'frame',
+                  orientation: fRatio >= 1 ? 'landscape' : 'portrait',
+                };
+              }
+            }
+            return {
+              ...np,
+              frame: { ...matchedFrame },
+              crop: nextCrop,
+            };
+          })
+        );
+      }
+    }
+
+    setPhotos((prev) => [...prev, ...enrichedNewPhotos]);
+    if (!activePhotoId && enrichedNewPhotos.length > 0) {
+      setActivePhotoId(enrichedNewPhotos[0].id);
     }
   };
   handleFilesSelectedRef.current = handleFilesSelected;
@@ -531,8 +580,9 @@ export const App: React.FC = () => {
     photosRef.current = photos;
   }, [photos]);
 
-  // Active photo selection
+  // Active photo & effective per-photo frame selection
   const activePhoto = photos.find((p) => p.id === activePhotoId) || photos[0];
+  const activeFrame = resolveEffectivePhotoFrame(activePhoto, frame);
 
   const syncHistoryButtons = () => {
     const hasPendingBurst = Boolean(pendingPhotoBurstRef.current || pendingGlobalBurstRef.current);
@@ -674,6 +724,7 @@ export const App: React.FC = () => {
                 adjustments: { ...targetSnap.adjustments },
                 crop: { ...targetSnap.crop },
                 preset: targetSnap.preset,
+                frame: targetSnap.frame ? { ...targetSnap.frame } : undefined,
               }
             : p
         )
@@ -699,6 +750,7 @@ export const App: React.FC = () => {
             adjustments: { ...snap.adjustments },
             crop: { ...snap.crop },
             preset: snap.preset,
+            frame: snap.frame ? { ...snap.frame } : undefined,
           };
         })
       );
@@ -757,17 +809,85 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  // Actualizar Marco global con soporte de Deshacer/Rehacer
-  const handleUpdateFrame = (partial: Partial<FrameSettings>) => {
-    const before = cloneGlobalSnapshot({ frame: frameRef.current, watermark: watermarkRef.current });
-    const nextFrame: FrameSettings = { ...frameRef.current, ...partial };
-    const after = cloneGlobalSnapshot({ frame: nextFrame, watermark: watermarkRef.current });
-    frameRef.current = nextFrame;
-    setFrame(nextFrame);
-    const isTextOrScaleOnly = Object.keys(partial).every(
-      (k) => k === 'eventTitle' || k === 'eventDate' || k === 'dynamicTextRight' || k === 'dynamicTextScale'
-    );
-    recordGlobalMutation(before, after, !isTextOrScaleOnly, 'Marco / Texto');
+  // Actualizar Marco inteligente (por orientación o por foto) con Opción A anti-deformación y Undo atómico
+  const handleUpdateFrame = async (
+    partial: Partial<FrameSettings>,
+    explicitScope?: FrameApplicationScope
+  ) => {
+    const currentPhotos = photosRef.current;
+    const isStructural = isStructuralFramePatch(partial);
+
+    if (currentPhotos.length === 0) {
+      const before = cloneGlobalSnapshot({ frame: frameRef.current, watermark: watermarkRef.current });
+      const nextFrame: FrameSettings = { ...frameRef.current, ...partial };
+      const after = cloneGlobalSnapshot({ frame: nextFrame, watermark: watermarkRef.current });
+      frameRef.current = nextFrame;
+      setFrame(nextFrame);
+      recordGlobalMutation(before, after, !isStructural, 'Marco / Texto');
+      return;
+    }
+
+    let frameRatio: number | null = null;
+    let frameOri: 'landscape' | 'portrait' | 'square' = 'square';
+    if (partial.style === 'custom-png' && partial.pngDataUrl) {
+      frameRatio = await getFrameAspectRatio(partial.pngDataUrl);
+      if (frameRatio) {
+        frameOri = getOrientationFromDimensions(Math.round(frameRatio * 1000), 1000);
+      }
+    }
+
+    const usedScope = explicitScope ?? frameScope;
+    const beforeBatch = photosRef.current.map((p) => ({
+      id: p.id,
+      snapshot: capturePhotoSnapshot(p),
+    }));
+
+    const res = applyScopedFrameUpdate({
+      photos: photosRef.current,
+      activePhotoId: activePhotoId || photosRef.current[0]?.id || '',
+      globalFrame: frameRef.current,
+      partial,
+      scope: usedScope,
+      frameOrientation: frameOri,
+      frameRatio,
+    });
+
+    if (res.blockedNoMatchingOrientation) {
+      const oriLabel = res.targetOrientation === 'portrait' ? 'vertical' : 'horizontal';
+      showToast(
+        `⚠ Este marco es ${oriLabel}. Cambia el alcance a "Solo esta" o gira una foto para no deformarlo.`
+      );
+      return;
+    }
+
+    frameRef.current = res.nextGlobalFrame;
+    setFrame(res.nextGlobalFrame);
+    photosRef.current = res.nextPhotos;
+    setPhotos(res.nextPhotos);
+
+    flushPendingBursts();
+    commitHistoryEntry({
+      kind: 'batch-photos',
+      scope: 'frame',
+      before: beforeBatch,
+      after: res.nextPhotos.map((p) => ({
+        id: p.id,
+        snapshot: capturePhotoSnapshot(p),
+      })),
+      label: partial.style === 'none' ? 'Quitar marco' : isStructural ? 'Cambiar marco' : 'Texto de marco',
+    });
+
+    if (isStructural) {
+      if (usedScope === 'orientation' && res.skippedCount > 0 && res.targetOrientation) {
+        const label = res.targetOrientation === 'portrait' ? 'verticales' : 'horizontales';
+        const other = res.targetOrientation === 'portrait' ? 'horizontales' : 'verticales';
+        showToast(
+          `✓ Aplicado a ${res.appliedCount} ${label} (${res.skippedCount} ${other} intactas)`
+        );
+      } else if (usedScope === 'single' && currentPhotos.length > 1) {
+        showToast('✓ Marco adaptado solo a esta fotografía');
+      }
+    }
   };
 
   // Actualizar Logo / Firma global con soporte de Deshacer/Rehacer
@@ -970,15 +1090,18 @@ export const App: React.FC = () => {
 
     const base = activePhoto.crop;
     const copyOffsets = (base.zoom || 1) > 1.01 || base.aspectRatio === 'original';
-    const frameRatio =
-      frame.style === 'custom-png' && frame.pngDataUrl ? await getFrameAspectRatio(frame.pngDataUrl) : null;
 
     const updatedCrops = await Promise.all(
       photosRef.current.map(async (p) => {
         if (p.id === activePhoto.id) return { id: p.id, crop: { ...base } };
+        const pFrame = resolveEffectivePhotoFrame(p, frameRef.current);
+        const pFrameRatio =
+          pFrame.style === 'custom-png' && pFrame.pngDataUrl
+            ? await getFrameAspectRatio(pFrame.pngDataUrl)
+            : null;
         let offsets = { offsetX: base.offsetX, offsetY: base.offsetY };
         if (!copyOffsets) {
-          const ratio = resolveCropRatio(base, p.width, p.height, frameRatio);
+          const ratio = resolveCropRatio(base, p.width, p.height, pFrameRatio);
           offsets = await computeSmartCropOffsets(p.originalUrl, ratio, base.rotation || 0);
         }
         return { id: p.id, crop: { ...base, ...offsets, orientation: p.crop.orientation } };
@@ -1041,7 +1164,10 @@ export const App: React.FC = () => {
         (activePhoto.crop?.aspectRatio || 'original') !== 'original')
   );
 
-  const hasGlobalModifications = frame.style !== 'none' || watermark.enabled;
+  const hasGlobalModifications =
+    frame.style !== 'none' ||
+    photos.some((p) => (p.frame?.style ?? 'none') !== 'none') ||
+    watermark.enabled;
   const hasModifications = hasPhotoModifications || hasGlobalModifications;
 
   const revertPhotoOnly = () => {
@@ -1085,6 +1211,13 @@ export const App: React.FC = () => {
     watermarkRef.current = nextWatermark;
     setFrame(nextFrame);
     setWatermark(nextWatermark);
+    setPhotos((prev) =>
+      prev.map((p) => ({
+        ...p,
+        frame: p.frame ? { ...p.frame, style: 'none' } : undefined,
+        crop: p.crop.aspectRatio === 'frame' ? { ...p.crop, aspectRatio: 'original' } : p.crop,
+      }))
+    );
     showToast('✓ Marco y firma quitados del lote');
   };
 
@@ -1126,7 +1259,7 @@ export const App: React.FC = () => {
   const handleSingleExport = async () => {
     if (!activePhoto) return;
     try {
-      const res = await exportSinglePhoto(activePhoto, watermark, frame, exportOptions, 'download');
+      const res = await exportSinglePhoto(activePhoto, watermark, activeFrame, exportOptions, 'download');
       const summary: ExportSummaryInfo = {
         scope: 'single',
         format: 'jpg',
@@ -1151,7 +1284,7 @@ export const App: React.FC = () => {
   const handleSingleShare = async () => {
     if (!activePhoto) return;
     try {
-      const res = await exportSinglePhoto(activePhoto, watermark, frame, exportOptions, 'share');
+      const res = await exportSinglePhoto(activePhoto, watermark, activeFrame, exportOptions, 'share');
       if (res.outcome === 'cancelled') {
         showToast(
           res.destination
@@ -1449,7 +1582,7 @@ export const App: React.FC = () => {
             <PreviewStage
               photo={activePhoto}
               watermark={watermark}
-              frame={frame}
+              frame={activeFrame}
               showOriginal={showOriginal}
               isCropMode={activeStudioTab === 'crop'}
               isEyedropperActive={isEyedropperActive}
@@ -1471,7 +1604,9 @@ export const App: React.FC = () => {
           <SidebarControls
             photo={activePhoto}
             watermark={watermark}
-            frame={frame}
+            frame={activeFrame}
+            frameScope={frameScope}
+            onChangeFrameScope={setFrameScope}
             onUpdateAdjustments={handleUpdateAdjustments}
             onUpdateCrop={handleUpdateCrop}
             onApplyPreset={handleApplyPreset}

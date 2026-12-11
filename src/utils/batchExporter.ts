@@ -5,7 +5,30 @@ import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { renderProcessedPhoto, canvasToBlob, loadImage, releaseScratchBuffer } from './canvasEngine';
 import { MediaSaver } from './mediaSaver';
+import { resolveEffectivePhotoFrame } from './frameOrientation';
 import type { PhotoItem, WatermarkSettings, FrameSettings, ExportOptions } from '../types/editor';
+
+async function preloadBatchFrameImages(
+  photos: PhotoItem[],
+  fallbackFrame: FrameSettings
+): Promise<Map<string, HTMLImageElement>> {
+  const urls = new Set<string>();
+  for (const photo of photos) {
+    const f = resolveEffectivePhotoFrame(photo, fallbackFrame);
+    if (f.style === 'custom-png' && f.pngDataUrl) {
+      urls.add(f.pngDataUrl);
+    }
+  }
+  const cache = new Map<string, HTMLImageElement>();
+  for (const url of urls) {
+    try {
+      cache.set(url, await loadImage(url));
+    } catch (e) {
+      console.warn('[BatchExport] No se pudo precargar marco PNG:', e);
+    }
+  }
+  return cache;
+}
 
 const DEFAULT_EXPORT_OPTIONS: ExportOptions = {
   qualityPreset: 'max',
@@ -206,6 +229,7 @@ export async function exportSinglePhoto(
 
   let canvas: HTMLCanvasElement | null = null;
   let downscaled = false;
+  const effectiveFrame = resolveEffectivePhotoFrame(photo, frame);
   try {
     let blob: Blob;
     try {
@@ -213,7 +237,7 @@ export async function exportSinglePhoto(
         photo.originalUrl,
         photo.adjustments,
         watermark,
-        frame,
+        effectiveFrame,
         photo.crop,
         maxDim
       );
@@ -228,7 +252,7 @@ export async function exportSinglePhoto(
         photo.originalUrl,
         photo.adjustments,
         watermark,
-        frame,
+        effectiveFrame,
         photo.crop,
         1600
       );
@@ -283,14 +307,7 @@ export async function exportBatchAsJpgs(
   const jpegQuality = options.qualityPreset === 'social' ? 0.85 : 0.96;
   const isNative = Capacitor.isNativePlatform();
 
-  let cachedPngFrame: HTMLImageElement | null = null;
-  if (frame.style === 'custom-png' && frame.pngDataUrl) {
-    try {
-      cachedPngFrame = await loadImage(frame.pngDataUrl);
-    } catch (e) {
-      console.warn('[BatchExport] No se pudo precargar marco PNG:', e);
-    }
-  }
+  const frameImageMap = await preloadBatchFrameImages(photos, frame);
 
   let cachedLogo: HTMLImageElement | null = null;
   if (watermark.enabled && watermark.type === 'image' && watermark.imageDataUrl) {
@@ -315,6 +332,11 @@ export async function exportBatchAsJpgs(
 
   for (let i = 0; i < photos.length; i++) {
     const photo = photos[i];
+    const effectiveFrame = resolveEffectivePhotoFrame(photo, frame);
+    const cachedPngFrame =
+      effectiveFrame.style === 'custom-png' && effectiveFrame.pngDataUrl
+        ? (frameImageMap.get(effectiveFrame.pngDataUrl) ?? null)
+        : null;
     onProgress(i + 1, photos.length, photo.name);
     await new Promise((resolve) => setTimeout(resolve, 40));
 
@@ -323,7 +345,7 @@ export async function exportBatchAsJpgs(
       let blob: Blob;
       try {
         canvas = await renderProcessedPhoto(
-          photo.originalUrl, photo.adjustments, watermark, frame, photo.crop, maxDim, cachedPngFrame, cachedLogo
+          photo.originalUrl, photo.adjustments, watermark, effectiveFrame, photo.crop, maxDim, cachedPngFrame, cachedLogo
         );
         blob = await canvasToBlob(canvas, jpegQuality);
       } catch (error) {
@@ -333,7 +355,7 @@ export async function exportBatchAsJpgs(
           canvas.height = 0;
         }
         canvas = await renderProcessedPhoto(
-          photo.originalUrl, photo.adjustments, watermark, frame, photo.crop, 1600, cachedPngFrame, cachedLogo
+          photo.originalUrl, photo.adjustments, watermark, effectiveFrame, photo.crop, 1600, cachedPngFrame, cachedLogo
         );
         blob = await canvasToBlob(canvas, 0.85);
         downscaledCount++;
@@ -488,14 +510,7 @@ export async function exportBatchAsZip(
 
   const folder = zip.folder(`${prefix}_Editadas`);
 
-  let cachedPngFrame: HTMLImageElement | null = null;
-  if (frame.style === 'custom-png' && frame.pngDataUrl) {
-    try {
-      cachedPngFrame = await loadImage(frame.pngDataUrl);
-    } catch (e) {
-      console.warn('[BatchExport] No se pudo precargar marco PNG:', e);
-    }
-  }
+  const frameImageMap = await preloadBatchFrameImages(photos, frame);
 
   let cachedLogo: HTMLImageElement | null = null;
   if (watermark.enabled && watermark.type === 'image' && watermark.imageDataUrl) {
@@ -512,6 +527,11 @@ export async function exportBatchAsZip(
 
   for (let i = 0; i < photos.length; i++) {
     const photo = photos[i];
+    const effectiveFrame = resolveEffectivePhotoFrame(photo, frame);
+    const cachedPngFrame =
+      effectiveFrame.style === 'custom-png' && effectiveFrame.pngDataUrl
+        ? (frameImageMap.get(effectiveFrame.pngDataUrl) ?? null)
+        : null;
     onProgress(i + 1, photos.length, photo.name);
     await new Promise((resolve) => setTimeout(resolve, 40));
 
@@ -523,7 +543,7 @@ export async function exportBatchAsZip(
           photo.originalUrl,
           photo.adjustments,
           watermark,
-          frame,
+          effectiveFrame,
           photo.crop,
           maxDim,
           cachedPngFrame,
@@ -540,7 +560,7 @@ export async function exportBatchAsZip(
           photo.originalUrl,
           photo.adjustments,
           watermark,
-          frame,
+          effectiveFrame,
           photo.crop,
           1600,
           cachedPngFrame,

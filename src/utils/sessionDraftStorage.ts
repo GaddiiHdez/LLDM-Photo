@@ -17,6 +17,7 @@ export interface DraftPhotoEntry {
   adjustments: ImageAdjustments;
   crop: CropSettings;
   preset: PresetType;
+  frame?: FrameSettings;
   isRaw: boolean;
   metadata?: any;
 }
@@ -105,6 +106,7 @@ export function saveSessionDraft(
             adjustments: { ...photo.adjustments },
             crop: { ...photo.crop },
             preset: photo.preset,
+            ...(photo.frame ? { frame: { ...photo.frame } } : {}),
             isRaw: Boolean(photo.isRaw),
             metadata: photo.metadata ? { ...photo.metadata } : undefined,
           });
@@ -232,6 +234,7 @@ export async function restoreSessionDraft(): Promise<{
           flipV: dp.crop?.flipV ?? false,
         },
         preset: dp.preset || 'custom',
+        ...(dp.frame ? { frame: { ...dp.frame } } : {}),
         isRaw: Boolean(dp.isRaw),
         metadata: dp.metadata,
       };

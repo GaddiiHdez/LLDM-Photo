@@ -15,6 +15,7 @@ import { CropTab } from './sidebar/CropTab';
 import { PresetsTab } from './sidebar/PresetsTab';
 import { FrameTab } from './sidebar/FrameTab';
 import { FilmstripTab } from './sidebar/FilmstripTab';
+import type { FrameApplicationScope } from '../utils/frameOrientation';
 import type {
   PhotoItem,
   ImageAdjustments,
@@ -28,11 +29,13 @@ interface SidebarControlsProps {
   photo: PhotoItem;
   watermark: WatermarkSettings;
   frame: FrameSettings;
+  frameScope?: FrameApplicationScope;
+  onChangeFrameScope?: (scope: FrameApplicationScope) => void;
   onUpdateAdjustments: (adjustments: ImageAdjustments) => void;
   onUpdateCrop: (crop: CropSettings) => void;
   onApplyPreset: (preset: PresetType, customAdjustments?: ImageAdjustments) => void | Promise<void>;
   onUpdateWatermark: (watermark: Partial<WatermarkSettings>) => void;
-  onUpdateFrame: (frame: Partial<FrameSettings>) => void;
+  onUpdateFrame: (frame: Partial<FrameSettings>, explicitScope?: FrameApplicationScope) => void;
   onApplySettingsToAll: () => void;
   onApplyCropToAll?: () => void;
   onSmartCrop?: () => void;
@@ -58,6 +61,8 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
   photo,
   watermark,
   frame,
+  frameScope = 'orientation',
+  onChangeFrameScope,
   onUpdateAdjustments,
   onUpdateCrop,
   onApplyPreset,
@@ -156,8 +161,11 @@ export const SidebarControls: React.FC<SidebarControlsProps> = ({
           {activeTab === 'frame' && (
             <FrameTab
               photo={photo}
+              photos={photos}
               totalPhotos={totalPhotos || photos.length}
               frame={frame}
+              frameScope={frameScope}
+              onChangeFrameScope={onChangeFrameScope}
               watermark={watermark}
               savedFrames={savedFrames}
               savedLogos={savedLogos}

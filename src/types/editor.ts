@@ -144,5 +144,6 @@ export interface PhotoItem {
   adjustments: ImageAdjustments;
   crop: CropSettings;
   preset: PresetType;
+  frame?: FrameSettings;
   metadata?: PhotoMetadata;
 }

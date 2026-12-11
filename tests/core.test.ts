@@ -29,6 +29,11 @@ import {
   reconcileCatalogItems,
   sanitizeCatalogAssetFilename,
 } from '../src/utils/remoteCatalogModel';
+import {
+  applyScopedFrameUpdate,
+  findOrientationCounterpartFrame,
+  resolveEffectivePhotoFrame,
+} from '../src/utils/frameOrientation';
 import type { ImageAdjustments, CropSettings, FrameSettings, WatermarkSettings, PhotoItem } from '../src/types/editor';
 
 describe('isNewerVersion (SemVer)', () => {
@@ -486,5 +491,97 @@ describe('remoteCatalogModel (sincronización y conciliación OTA offline)', () 
     assert.equal(cmds.length, 2);
     assert.equal(cmds[0].align, 'left');
     assert.equal(cmds[1].align, 'right');
+  });
+});
+
+describe('frameOrientation (marcos independientes H/V y Opción A sin deformación)', () => {
+  it('aplica marcos verticales y horizontales por separado en sesiones mixtas con auto-encuadre al marco', () => {
+    const baseAdj: ImageAdjustments = {
+      brightness: 0, contrast: 0, saturation: 0, warmth: 0, shadows: 0, highlights: 0, sharpness: 0,
+    };
+    const baseFrame = {
+      style: 'none',
+      pngDataUrl: null,
+      pngFit: 'stretch',
+      borderTop: 24, borderBottom: 24, borderLeft: 24, borderRight: 24,
+      borderColor: '#0a0f1d', borderColor2: '#0a0f1d', useGradient: false, borderRadius: 0,
+      innerStrokeColor: '#d4af37', innerStrokeWidth: 1,
+      eventTitle: 'Escuela Dominical', eventSubtitle: '', eventDate: '10 de Diciembre, 2026',
+      textColor: '#ffffff', fontFamily: 'serif', textAlignment: 'center',
+    } as FrameSettings;
+
+    const makePhoto = (id: string, w: number, h: number): PhotoItem => ({
+      id,
+      file: {} as File,
+      name: `${id}.jpg`,
+      sizeFormatted: '1 MB',
+      originalUrl: `blob:${id}`,
+      thumbnailUrl: `blob:${id}`,
+      width: w,
+      height: h,
+      isRaw: false,
+      adjustments: { ...baseAdj },
+      crop: { aspectRatio: 'original', orientation: w >= h ? 'landscape' : 'portrait', offsetX: 0, offsetY: 0, zoom: 1 },
+      preset: 'custom',
+    });
+
+    const mixedPhotos: PhotoItem[] = [
+      makePhoto('h1', 4000, 3000),
+      makePhoto('h2', 4000, 3000),
+      makePhoto('v1', 3000, 4000),
+    ];
+
+    // 1. Estando en h1, aplicar marco horizontal afecta SOLO a h1 y h2 (y activa Opción A 'frame' porque 4:3 != 3:2)
+    const r1 = applyScopedFrameUpdate({
+      photos: mixedPhotos,
+      activePhotoId: 'h1',
+      globalFrame: baseFrame,
+      partial: { style: 'custom-png', pngDataUrl: '/frames/marco-12-aniversario-v1-horizontal.png' },
+      scope: 'orientation',
+      frameOrientation: 'landscape',
+      frameRatio: 1.5,
+    });
+    assert.equal(r1.blockedNoMatchingOrientation, false);
+    assert.equal(r1.appliedCount, 2);
+    assert.equal(r1.skippedCount, 1);
+    assert.equal(r1.nextPhotos[0].crop.aspectRatio, 'frame');
+    assert.equal(r1.nextPhotos[2].frame?.style, 'none');
+
+    // 2. Aplicar marco vertical actualiza SOLO v1 manteniendo el marco horizontal de h1 y h2 intacto
+    const r2 = applyScopedFrameUpdate({
+      photos: r1.nextPhotos,
+      activePhotoId: 'v1',
+      globalFrame: r1.nextGlobalFrame,
+      partial: { style: 'custom-png', pngDataUrl: '/frames/marco-12-aniversario-v1-vertical.png' },
+      scope: 'orientation',
+      frameOrientation: 'portrait',
+      frameRatio: 2 / 3,
+    });
+    assert.equal(r2.appliedCount, 1);
+    assert.equal(r2.skippedCount, 2);
+    assert.equal(resolveEffectivePhotoFrame(r2.nextPhotos[0], baseFrame).pngDataUrl, '/frames/marco-12-aniversario-v1-horizontal.png');
+    assert.equal(resolveEffectivePhotoFrame(r2.nextPhotos[2], baseFrame).pngDataUrl, '/frames/marco-12-aniversario-v1-vertical.png');
+    assert.equal(r2.nextPhotos[2].crop.aspectRatio, 'frame');
+
+    // 3. Bloquea aplicar marco vertical en modo orientación si solo existen horizontales
+    const onlyHoriz = [makePhoto('h1', 4000, 3000)];
+    const blocked = applyScopedFrameUpdate({
+      photos: onlyHoriz,
+      activePhotoId: 'h1',
+      globalFrame: baseFrame,
+      partial: { style: 'custom-png', pngDataUrl: '/frames/marco-12-aniversario-v1-vertical.png' },
+      scope: 'orientation',
+      frameOrientation: 'portrait',
+      frameRatio: 2 / 3,
+    });
+    assert.equal(blocked.blockedNoMatchingOrientation, true);
+
+    // 4. Empareja automáticamente V1 Vertical <-> V1 Horizontal
+    const catalog = [
+      { id: 'v', name: '12º Aniversario V1 Vertical', pngDataUrl: '/frames/marco-12-aniversario-v1-vertical.png' },
+      { id: 'h', name: '12º Aniversario V1 Horizontal', pngDataUrl: '/frames/marco-12-aniversario-v1-horizontal.png' },
+    ];
+    const match = findOrientationCounterpartFrame(catalog[0], catalog, 'landscape', {});
+    assert.equal(match?.id, 'h');
   });
 });

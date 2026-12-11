@@ -21,6 +21,12 @@ import { formatFrameDate } from '../../utils/eventClassifier';
 import { describeEventSuggestion } from '../../utils/batchScope';
 import { getFrameAspectRatio, resolveCropRatio } from '../../utils/smartCrop';
 import { hasCenterBottomEmblem, isAspectRatioMismatched } from '../../utils/frameLayout';
+import {
+  findOrientationCounterpartFrame,
+  getEffectivePhotoOrientation,
+  inferFrameOrientation,
+  type FrameApplicationScope,
+} from '../../utils/frameOrientation';
 import { syncRemoteCatalog } from '../../services/remoteCatalogService';
 import {
   savePngFrame,
@@ -43,14 +49,17 @@ import type {
 
 interface FrameTabProps {
   photo: PhotoItem;
+  photos?: PhotoItem[];
   totalPhotos?: number;
   frame: FrameSettings;
+  frameScope?: FrameApplicationScope;
+  onChangeFrameScope?: (scope: FrameApplicationScope) => void;
   watermark: WatermarkSettings;
   savedFrames: SavedPngFrame[];
   savedLogos: SavedLogo[];
   onChangeSavedFrames: (frames: SavedPngFrame[]) => void;
   onChangeSavedLogos: (logos: SavedLogo[]) => void;
-  onUpdateFrame: (frame: Partial<FrameSettings>) => void;
+  onUpdateFrame: (frame: Partial<FrameSettings>, explicitScope?: FrameApplicationScope) => void;
   onUpdateWatermark: (watermark: Partial<WatermarkSettings>) => void;
   onAdaptCropToFrame?: () => void;
   onNotify?: (msg: string, isError?: boolean) => void;
@@ -95,8 +104,11 @@ const WM_POS_GRID: { id: WatermarkPosition | null; label: string }[] = [
 
 export const FrameTab: React.FC<FrameTabProps> = ({
   photo,
+  photos = [],
   totalPhotos = 1,
   frame,
+  frameScope = 'orientation',
+  onChangeFrameScope,
   watermark,
   savedFrames,
   savedLogos,
@@ -111,6 +123,8 @@ export const FrameTab: React.FC<FrameTabProps> = ({
   const [showEventTemplates, setShowEventTemplates] = useState(false);
   const [showScaleSlider, setShowScaleSlider] = useState(false);
   const [isSyncingCatalog, setIsSyncingCatalog] = useState(false);
+  const [frameDimsByUrl, setFrameDimsByUrl] = useState<Record<string, { w: number; h: number }>>({});
+  const [dismissedCounterpartId, setDismissedCounterpartId] = useState<string | null>(null);
   const [editingFrameId, setEditingFrameId] = useState<string | null>(null);
   const [editingFrameName, setEditingFrameName] = useState('');
   const [editingLogoId, setEditingLogoId] = useState<string | null>(null);
@@ -191,6 +205,7 @@ export const FrameTab: React.FC<FrameTabProps> = ({
   const handleSelectSavedFrame = (f: SavedPngFrame) => {
     const supportsDynamic =
       f.isDynamic !== undefined ? Boolean(f.isDynamic) : hasCenterBottomEmblem(f.pngDataUrl);
+    setDismissedCounterpartId(null);
     onUpdateFrame({
       style: 'custom-png',
       pngDataUrl: f.pngDataUrl,
@@ -258,6 +273,41 @@ export const FrameTab: React.FC<FrameTabProps> = ({
     ? TEXT_POSITIONS.filter((p) => p.id !== 'bottom-center')
     : TEXT_POSITIONS;
 
+  const activePhotoOrientation = getEffectivePhotoOrientation(photo);
+  const sessionList = photos.length > 0 ? photos : [photo];
+  const landscapeCount = sessionList.filter((p) => getEffectivePhotoOrientation(p) === 'landscape').length;
+  const portraitCount = sessionList.length - landscapeCount;
+  const hasMixedOrientations = landscapeCount > 0 && portraitCount > 0;
+
+  const otherOrientation: 'landscape' | 'portrait' =
+    activePhotoOrientation === 'landscape' ? 'portrait' : 'landscape';
+  const otherOrientationCount =
+    otherOrientation === 'landscape' ? landscapeCount : portraitCount;
+
+  const counterpartFrame =
+    hasMixedOrientations &&
+    frameScope === 'orientation' &&
+    activeSavedFrame &&
+    frame.style === 'custom-png'
+      ? findOrientationCounterpartFrame(
+          activeSavedFrame,
+          savedFrames,
+          otherOrientation,
+          frameDimsByUrl
+        )
+      : null;
+
+  const otherGroupAlreadyMatchesCounterpart =
+    counterpartFrame !== null &&
+    sessionList
+      .filter((p) => getEffectivePhotoOrientation(p) === otherOrientation)
+      .every((p) => (p.frame?.pngDataUrl || null) === counterpartFrame.pngDataUrl && (p.frame?.style || 'none') === 'custom-png');
+
+  const showCounterpartSuggestion =
+    Boolean(counterpartFrame) &&
+    !otherGroupAlreadyMatchesCounterpart &&
+    dismissedCounterpartId !== counterpartFrame?.id;
+
   const currentScale = frame.dynamicTextScale || 100;
   const activeTextPos =
     frame.dynamicTextPosition ||
@@ -316,14 +366,35 @@ export const FrameTab: React.FC<FrameTabProps> = ({
           </button>
         </div>
 
-        <span
-          className="oneui-param-meta-tag"
-          title="Marco, textos y firma se aplican automáticamente a todo el lote"
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
-        >
-          <Layers size={10} />
-          <span>{totalPhotos > 1 ? `Global (${totalPhotos})` : 'Global'}</span>
-        </span>
+        {totalPhotos > 1 ? (
+          <button
+            type="button"
+            onClick={() => onChangeFrameScope?.(frameScope === 'orientation' ? 'single' : 'orientation')}
+            className={`oneui-scope-toggle-btn ${frameScope === 'single' ? 'single' : ''}`}
+            title={
+              frameScope === 'orientation'
+                ? 'Modo inteligente: aplica según orientación horizontal/vertical sin deformar. Toca para cambiar a Solo esta foto.'
+                : 'Editando únicamente esta fotografía. Toca para volver a Por orientación.'
+            }
+          >
+            <Layers size={10} />
+            <span>
+              {frameScope === 'single'
+                ? 'Solo esta'
+                : hasMixedOrientations
+                ? `Auto (${landscapeCount}H/${portraitCount}V)`
+                : `Auto (${totalPhotos})`}
+            </span>
+          </button>
+        ) : (
+          <span
+            className="oneui-param-meta-tag"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}
+          >
+            <Layers size={10} />
+            <span>Esta foto</span>
+          </span>
+        )}
       </div>
 
       {subMode === 'frame' && (
@@ -405,11 +476,19 @@ export const FrameTab: React.FC<FrameTabProps> = ({
 
               {savedFrames.map((f) => {
                 const isActive = frame.style === 'custom-png' && frame.pngDataUrl === f.pngDataUrl;
+                const fOri = inferFrameOrientation(f, frameDimsByUrl[f.pngDataUrl] || null);
+                const matchesActivePhoto = fOri === 'square' || fOri === activePhotoOrientation;
                 return (
                   <div
                     key={f.id}
-                    className={`oneui-frame-card ${isActive ? 'active' : ''}`}
-                    title={f.name}
+                    className={`oneui-frame-card ${isActive ? 'active' : ''} ${
+                      !matchesActivePhoto ? 'other-ori' : ''
+                    }`}
+                    title={
+                      matchesActivePhoto
+                        ? f.name
+                        : `${f.name} (${fOri === 'portrait' ? 'Vertical' : 'Horizontal'})`
+                    }
                   >
                     <button
                       type="button"
@@ -419,7 +498,29 @@ export const FrameTab: React.FC<FrameTabProps> = ({
                       aria-label={`Marco ${f.name}`}
                     >
                       <div className="frame-card-thumb">
-                        <img src={f.pngDataUrl} alt={f.name} />
+                        <img
+                          src={f.pngDataUrl}
+                          alt={f.name}
+                          onLoad={(e) => {
+                            const img = e.currentTarget;
+                            if (img.naturalWidth && img.naturalHeight) {
+                              setFrameDimsByUrl((prev) =>
+                                prev[f.pngDataUrl]?.w === img.naturalWidth &&
+                                prev[f.pngDataUrl]?.h === img.naturalHeight
+                                  ? prev
+                                  : {
+                                      ...prev,
+                                      [f.pngDataUrl]: { w: img.naturalWidth, h: img.naturalHeight },
+                                    }
+                              );
+                            }
+                          }}
+                        />
+                        {fOri !== 'square' && (
+                          <span className={`frame-card-ori-badge ${fOri === 'portrait' ? 'v' : 'h'}`}>
+                            {fOri === 'portrait' ? 'V' : 'H'}
+                          </span>
+                        )}
                       </div>
                       <span>{f.name}</span>
                     </button>
@@ -450,6 +551,52 @@ export const FrameTab: React.FC<FrameTabProps> = ({
                 <span>Subir PNG</span>
               </button>
             </div>
+
+            {showCounterpartSuggestion && counterpartFrame && (
+              <div className="oneui-fit-mismatch-bar">
+                <span>
+                  ¿Aplicar <strong>{counterpartFrame.name}</strong> a las {otherOrientationCount}{' '}
+                  {otherOrientation === 'portrait' ? 'verticales' : 'horizontales'}?
+                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const supportsDynamic =
+                        counterpartFrame.isDynamic !== undefined
+                          ? Boolean(counterpartFrame.isDynamic)
+                          : hasCenterBottomEmblem(counterpartFrame.pngDataUrl);
+                      onUpdateFrame(
+                        {
+                          style: 'custom-png',
+                          pngDataUrl: counterpartFrame.pngDataUrl,
+                          eventTitle:
+                            counterpartFrame.defaultEventTitle ||
+                            (supportsDynamic ? frame.eventTitle || 'Escuela Dominical' : frame.eventTitle),
+                          dynamicTextEnabled: supportsDynamic,
+                          hasBottomEmblem:
+                            Boolean(counterpartFrame.hasBottomEmblem) ||
+                            hasCenterBottomEmblem(counterpartFrame.pngDataUrl),
+                        },
+                        'orientation'
+                      );
+                    }}
+                    className="oneui-chip-btn auto-exif"
+                  >
+                    <Sparkles size={10} />
+                    <span>Emparejar</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDismissedCounterpartId(counterpartFrame.id)}
+                    className="oneui-mini-action-btn"
+                    aria-label="Ocultar sugerencia"
+                  >
+                    <X size={11} />
+                  </button>
+                </div>
+              </div>
+            )}
 
             {frameRatioMismatch && onAdaptCropToFrame && (
               <div className="oneui-fit-mismatch-bar">

@@ -11,6 +11,7 @@ export interface PhotoSnapshot {
   adjustments: ImageAdjustments;
   crop: CropSettings;
   preset: PresetType;
+  frame?: FrameSettings;
 }
 
 export interface StudioGlobalSnapshot {
@@ -39,7 +40,7 @@ export type StudioHistoryEntry =
     }
   | {
       kind: 'batch-photos';
-      scope: 'adjustments' | 'crop';
+      scope: 'adjustments' | 'crop' | 'frame';
       before: BatchPhotoEntry[];
       after: BatchPhotoEntry[];
       label: string;
@@ -57,6 +58,7 @@ export function clonePhotoSnapshot(snap: PhotoSnapshot): PhotoSnapshot {
     adjustments: { ...snap.adjustments },
     crop: { ...snap.crop },
     preset: snap.preset,
+    ...(snap.frame ? { frame: { ...snap.frame } } : {}),
   };
 }
 
@@ -72,6 +74,7 @@ export function capturePhotoSnapshot(photo: PhotoItem): PhotoSnapshot {
     adjustments: photo.adjustments,
     crop: photo.crop,
     preset: photo.preset,
+    ...(photo.frame ? { frame: photo.frame } : {}),
   });
 }
 
@@ -80,7 +83,8 @@ export function isHistoryEntryNoop(entry: StudioHistoryEntry): boolean {
     return (
       entry.before.preset === entry.after.preset &&
       JSON.stringify(entry.before.adjustments) === JSON.stringify(entry.after.adjustments) &&
-      JSON.stringify(entry.before.crop) === JSON.stringify(entry.after.crop)
+      JSON.stringify(entry.before.crop) === JSON.stringify(entry.after.crop) &&
+      JSON.stringify(entry.before.frame ?? null) === JSON.stringify(entry.after.frame ?? null)
     );
   }
   if (entry.kind === 'global') {
