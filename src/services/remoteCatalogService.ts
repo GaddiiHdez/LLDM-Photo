@@ -354,12 +354,25 @@ export async function verifyGitHubAdminToken(token: string): Promise<{
       };
     }
     const repo = (await res.json()) as { full_name?: string; permissions?: { push?: boolean } };
+    const oauthScopes = res.headers.get('X-OAuth-Scopes');
+    if (oauthScopes !== null) {
+      const scopes = oauthScopes.split(',').map((s) => s.trim());
+      if (!scopes.includes('repo') && !scopes.includes('public_repo')) {
+        return {
+          ok: false,
+          canPush: false,
+          error: 'Tu token clásico no tiene marcada la casilla "repo" para escribir en el catálogo.',
+        };
+      }
+    }
     const canPush = Boolean(repo.permissions?.push);
     return {
       ok: canPush,
       canPush,
       repoFullName: repo.full_name,
-      error: canPush ? undefined : 'El token no tiene permiso de escritura (Contents: Read & Write)',
+      error: canPush
+        ? undefined
+        : 'El token no tiene permiso de escritura (Contents: Read and write o scope repo)',
     };
   } catch (err) {
     return {
@@ -431,6 +444,18 @@ export async function fetchRemoteCatalogForAdmin(token?: string): Promise<{
   };
 }
 
+function formatGitHubWriteError(status: number, repoPath: string, rawText: string): Error {
+  if (status === 401) {
+    return new Error('Tu GitHub Token expiró o es inválido (HTTP 401). Genera uno nuevo.');
+  }
+  if (status === 403 || rawText.includes('Resource not accessible by personal access token')) {
+    return new Error(
+      'Permiso denegado (HTTP 403): tu Token solo tiene lectura. Activa "Contents: Read and write" en LLDM-Photo o usa el enlace "Token Rápido (scope repo)".'
+    );
+  }
+  return new Error(`Error publicando ${repoPath}: HTTP ${status} ${rawText.slice(0, 120)}`);
+}
+
 async function commitGitHubFile(params: {
   token: string;
   repoPath: string;
@@ -453,7 +478,7 @@ async function commitGitHubFile(params: {
   });
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`Error publicando ${params.repoPath}: HTTP ${res.status} ${text.slice(0, 120)}`);
+    throw formatGitHubWriteError(res.status, params.repoPath, text);
   }
 }
 
@@ -627,7 +652,8 @@ export async function deleteCatalogResource(params: {
         }),
       });
       if (!delRes.ok && delRes.status !== 404) {
-        throw new Error(`Error eliminando archivo remoto: HTTP ${delRes.status}`);
+        const errTxt = await delRes.text().catch(() => '');
+        throw formatGitHubWriteError(delRes.status, repoPath, errTxt);
       }
     }
   }

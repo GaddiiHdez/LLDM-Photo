@@ -293,6 +293,16 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
     e.target.value = '';
   };
 
+  const handleAuthOrApiError = (err: unknown, fallback: string) => {
+    const msg = err instanceof Error ? err.message : fallback;
+    setStatusMessage({ text: msg, isError: true });
+    onNotify?.(msg, true);
+    if (msg.includes('HTTP 403') || msg.includes('HTTP 401') || msg.includes('Permiso denegado')) {
+      setTokenStatus({ checked: true, ok: false, msg });
+      setShowAuthDrawer(true);
+    }
+  };
+
   const handlePublishNew = async () => {
     const token = tokenInput.trim();
     if (!token || !tokenStatus.ok) {
@@ -330,9 +340,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
       setStatusMessage({ text: msg });
       onNotify?.(msg);
     } catch (err) {
-      const errMsg = err instanceof Error ? err.message : 'Error publicando recurso';
-      setStatusMessage({ text: errMsg, isError: true });
-      onNotify?.(errMsg, true);
+      handleAuthOrApiError(err, 'Error publicando recurso');
     } finally {
       setIsPublishing(false);
     }
@@ -368,10 +376,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
       setStatusMessage({ text: 'Imagen PNG reemplazada y sincronizada.' });
       onNotify?.('PNG actualizado en el catálogo remoto.');
     } catch (err) {
-      setStatusMessage({
-        text: err instanceof Error ? err.message : 'Error reemplazando PNG',
-        isError: true,
-      });
+      handleAuthOrApiError(err, 'Error reemplazando PNG');
     } finally {
       setIsPublishing(false);
     }
@@ -412,10 +417,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
       setStatusMessage({ text: 'Cambios guardados y sincronizados.' });
       onNotify?.('Recurso actualizado en la nube.');
     } catch (err) {
-      setStatusMessage({
-        text: err instanceof Error ? err.message : 'No se pudo actualizar',
-        isError: true,
-      });
+      handleAuthOrApiError(err, 'No se pudo actualizar');
     } finally {
       setIsPublishing(false);
     }
@@ -440,10 +442,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
       await syncRemoteCatalog();
       setStatusMessage({ text: `Orden actualizado para "${card.name}".` });
     } catch (err) {
-      setStatusMessage({
-        text: err instanceof Error ? err.message : 'Error reordenando',
-        isError: true,
-      });
+      handleAuthOrApiError(err, 'Error reordenando');
     } finally {
       setIsLoadingManifest(false);
     }
@@ -470,10 +469,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
       setStatusMessage({ text: `"${card.name}" eliminado del catálogo remoto.` });
       onNotify?.('Recurso eliminado de la nube.');
     } catch (err) {
-      setStatusMessage({
-        text: err instanceof Error ? err.message : 'Error eliminando recurso',
-        isError: true,
-      });
+      handleAuthOrApiError(err, 'Error eliminando recurso');
     } finally {
       setIsPublishing(false);
     }
@@ -587,15 +583,29 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
             <span className="oneui-presets-section-label">
               Conexión Administrador ({GITHUB_REPO})
             </span>
-            <a
-              href="https://github.com/settings/personal-access-tokens/new"
-              target="_blank"
-              rel="noreferrer"
-              className="oneui-admin-link"
-            >
-              <span>Generar token</span>
-              <ExternalLink size={10} />
-            </a>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <a
+                href="https://github.com/settings/tokens/new?scopes=repo&description=BereaSnap%20Catalogo"
+                target="_blank"
+                rel="noreferrer"
+                className="oneui-admin-link"
+                title="Abre GitHub con la casilla repo ya marcada"
+              >
+                <span>Token rápido (repo)</span>
+                <ExternalLink size={10} />
+              </a>
+              <a
+                href="https://github.com/settings/personal-access-tokens/new"
+                target="_blank"
+                rel="noreferrer"
+                className="oneui-admin-link"
+                style={{ opacity: 0.85 }}
+                title="Fine-grained: activar Contents → Read and write en LLDM-Photo"
+              >
+                <span>Token fino</span>
+                <ExternalLink size={10} />
+              </a>
+            </div>
           </div>
 
           <div className="oneui-admin-token-row">
@@ -604,7 +614,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
                 type={showToken ? 'text' : 'password'}
                 value={tokenInput}
                 onChange={(e) => setTokenInput(e.target.value)}
-                placeholder="github_pat_..."
+                placeholder="ghp_... o github_pat_..."
                 className="oneui-mini-input"
                 aria-label="GitHub Personal Access Token"
               />
@@ -634,7 +644,7 @@ export const CatalogAdminModal: React.FC<CatalogAdminModalProps> = ({
           <span className="oneui-helper-tip" style={{ textAlign: 'left', padding: 0 }}>
             {tokenStatus.checked && tokenStatus.msg
               ? tokenStatus.msg
-              : 'Token fino con permiso "Contents: Read and write". Sube y edita marcos sin recompilar APK.'}
+              : 'Usa "Token rápido (repo)" (casilla ya marcada) o en Token fino activa Contents → Read and write sobre LLDM-Photo.'}
           </span>
         </div>
       )}

@@ -4,6 +4,14 @@ Todas las actualizaciones y mejoras notables de BereaSnap están documentadas en
 
 ---
 
+## [1.9.2] - 2026-12-10
+
+### 🔑 Diagnóstico Claro de Permisos en Catálogo Remoto
+* **Enlace Directo "Token rápido (repo)"**: Abre GitHub con el permiso `repo` ya pre-seleccionado para evitar tokens de solo lectura que provocaban `HTTP 403`.
+* **Validación Real de Scopes y Mensajes Claros**: Detecta si a un Token clásico le falta `repo`, traduce el error `HTTP 403` a instrucciones en español y reabre automáticamente el panel de conexión.
+
+---
+
 ## [1.9.1] - 2026-12-10
 
 ### 🖼️ Galería de Estudio para Administración del Catálogo
